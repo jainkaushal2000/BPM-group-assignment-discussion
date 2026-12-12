@@ -1,0 +1,4588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Camunda 8 BPMN 2.0 Blueprint — Case 3 (GreenShield) & Case 4 (MediQuick)</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --blue: #2563eb;
+    --teal: #0d9488;
+    --purple: #7c3aed;
+    --amber: #d97706;
+    --red: #dc2626;
+    --indigo: #4f46e5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    background: var(--bg); color: var(--text);
+    height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+  }
+  header {
+    background: #0f172a; color: #fff;
+    padding: 10px 18px; display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid #1e293b; flex-shrink: 0;
+  }
+  .brand h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.2px; }
+  .brand p { margin: 2px 0 0; font-size: 11.5px; color: #94a3b8; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tab-btn {
+    background: #1e293b; color: #cbd5e1; border: 1px solid #334155;
+    padding: 7px 13px; border-radius: 6px; cursor: pointer; font-size: 12.5px; font-weight: 600;
+    transition: all 0.15s;
+  }
+  .tab-btn:hover { background: #334155; color: #fff; }
+  .tab-btn.active { background: #2563eb; color: #fff; border-color: #3b82f6; }
+
+  .toolbar {
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 8px 16px; display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap; flex-shrink: 0;
+  }
+  .tb-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .btn {
+    background: #fff; border: 1px solid #cbd5e1; color: #334155;
+    padding: 5px 10px; border-radius: 5px; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: all 0.12s;
+  }
+  .btn:hover { background: #f1f5f9; border-color: #94a3b8; }
+  .btn.active-filter { background: #eff6ff; border-color: #2563eb; color: #1d4ed8; }
+  .legend-pills { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: #475569; flex-wrap: wrap; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 99px; border: 1px solid #e2e8f0; background: #f8fafc; cursor: pointer; }
+  .pill.active { outline: 2px solid #2563eb; background: #eff6ff; }
+  .dot { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+
+  .workspace {
+    flex: 1; display: flex; overflow: hidden; position: relative;
+  }
+  .canvas-wrap {
+    flex: 1; position: relative; overflow: hidden;
+    background: radial-gradient(#cbd5e1 1px, transparent 1px);
+    background-size: 20px 20px; background-color: #f8fafc;
+    cursor: grab;
+  }
+  .canvas-wrap:active { cursor: grabbing; }
+  .diagram-banner {
+    position: absolute; top: 10px; left: 12px; z-index: 5;
+    background: rgba(255,255,255,0.94); border: 1px solid #cbd5e1;
+    border-radius: 8px; padding: 8px 12px; box-shadow: 0 2px 8px rgba(15,23,42,0.06);
+    pointer-events: none; max-width: 680px;
+  }
+  .diagram-banner h2 { margin: 0; font-size: 13.5px; color: #0f172a; }
+  .diagram-banner p { margin: 2px 0 0; font-size: 11.5px; color: #64748b; }
+
+  #svg-container { width: 100%; height: 100%; }
+  svg { width: 100%; height: 100%; display: block; }
+
+  .bpmn-node { cursor: pointer; transition: opacity 0.15s; }
+  .bpmn-node:hover .node-shape { filter: drop-shadow(0 3px 6px rgba(37,99,235,0.28)); }
+  .bpmn-node.selected .node-shape { stroke: #2563eb !important; stroke-width: 3px !important; }
+  .bpmn-node.dimmed { opacity: 0.22; }
+  .bpmn-container { cursor: pointer; }
+  .bpmn-container:hover rect { stroke: #2563eb; }
+
+  /* Inspector Sidebar */
+  aside.inspector {
+    width: 370px; background: var(--surface); border-left: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow: hidden; flex-shrink: 0;
+  }
+  .insp-header {
+    padding: 12px 16px; border-bottom: 1px solid var(--border); background: #f8fafc;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .insp-header h3 { margin: 0; font-size: 13.5px; font-weight: 700; color: #0f172a; }
+  .insp-body { padding: 14px 16px; overflow-y: auto; flex: 1; font-size: 12.5px; line-height: 1.5; }
+  .badge {
+    display: inline-block; padding: 3px 8px; border-radius: 5px;
+    font-size: 11px; font-weight: 700; margin-bottom: 8px;
+  }
+  .b-service { background: #dbeafe; color: #1e40af; }
+  .b-user { background: #ccfbf1; color: #115e59; }
+  .b-dmn { background: #ede9fe; color: #5b21b6; }
+  .b-call { background: #fef3c7; color: #92400e; }
+  .b-event { background: #fee2e2; color: #991b1b; }
+  .b-gw { background: #e2e8f0; color: #334155; }
+  .b-sub { background: #e0e7ff; color: #3730a3; }
+
+  .prop-group { margin-bottom: 12px; }
+  .prop-label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b; margin-bottom: 3px; }
+  .prop-val {
+    background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px;
+    padding: 7px 9px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px; color: #0f172a; word-break: break-word;
+  }
+  .prop-text {
+    background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px;
+    padding: 7px 9px; font-size: 12px; color: #1e293b;
+  }
+  .var-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .var-chip {
+    background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;
+    border-radius: 4px; padding: 2px 6px; font-family: monospace; font-size: 11px;
+  }
+  .var-chip.out { background: #f0fdf4; color: #15803d; border-color: #bbf7d0; }
+  .waste-box {
+    background: #fffbeb; border-left: 3px solid #f59e0b; padding: 8px 10px;
+    border-radius: 0 6px 6px 0; font-size: 12px; color: #78350f;
+  }
+
+  /* Reference Tab (DMN & KPIs) */
+  #ref-panel {
+    display: none; flex: 1; overflow-y: auto; padding: 22px 28px; background: #f8fafc;
+  }
+  .ref-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(480px, 1fr)); gap: 18px; margin-bottom: 24px; }
+  .card {
+    background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px 18px;
+    box-shadow: 0 1px 4px rgba(15,23,42,0.04);
+  }
+  .card h3 { margin: 0 0 4px; font-size: 14.5px; color: #0f172a; }
+  .card .sub { font-size: 12px; color: #64748b; margin-bottom: 12px; }
+  table.dmn { width: 100%; border-collapse: collapse; font-size: 11.8px; }
+  table.dmn th { background: #1e293b; color: #fff; text-align: left; padding: 6px 8px; border: 1px solid #334155; }
+  table.dmn th.in-col { background: #1e3a8a; }
+  table.dmn th.out-col { background: #5b21b6; }
+  table.dmn td { padding: 6px 8px; border: 1px solid #e2e8f0; vertical-align: top; }
+  table.dmn tr:nth-child(even) td { background: #f8fafc; }
+  .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+  .kpi-tile { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; }
+  .kpi-tile .k-name { font-size: 11.5px; font-weight: 700; color: #334155; }
+  .kpi-tile .k-val { font-size: 15px; font-weight: 800; color: #2563eb; margin: 3px 0; }
+  .kpi-tile .k-src { font-size: 10.8px; color: #64748b; }
+  .node-list-item {
+    padding: 6px 8px; border: 1px solid #e2e8f0; border-radius: 6px; margin-bottom: 5px;
+    cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+    background: #fff; font-size: 12px;
+  }
+  .node-list-item:hover { background: #eff6ff; border-color: #93c5fd; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>Camunda 8 BPMN 2.0 Interactive Blueprint — Case 3 & Case 4</h1>
+    <p>Click any Task, Event, Gateway, Boundary Event, or Sub-Process to inspect exact Camunda Modeler properties (Zeebe Workers, DMN, FEEL, Tasklist, Timers & Messages)</p>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('case3')">Case 3: GreenShield Pest Control</button>
+    <button class="tab-btn" onclick="switchTab('case4a')">Case 4A: MediQuick Replenishment + Emergency</button>
+    <button class="tab-btn" onclick="switchTab('case4b')">Case 4B: MediQuick Expiry & Cycle Count</button>
+    <button class="tab-btn" onclick="switchTab('ref')">DMN Tables & Optimize KPIs</button>
+  </div>
+</header>
+
+<div class="toolbar" id="diagram-toolbar">
+  <div class="tb-group">
+    <button class="btn" onclick="zoomBy(1.18)">Zoom +</button>
+    <button class="btn" onclick="zoomBy(0.84)">Zoom -</button>
+    <button class="btn" onclick="fitDiagram()">Fit to Screen</button>
+    <span id="zoom-readout" style="font-size:11.5px;color:#64748b;margin-left:4px;">100%</span>
+  </div>
+  <div class="legend-pills">
+    <span style="font-weight:700;color:#334155;">Filter / Highlight:</span>
+    <span class="pill" data-filter="all" onclick="toggleFilter('all')"><span class="dot" style="background:#334155"></span>All</span>
+    <span class="pill" data-filter="service" onclick="toggleFilter('service')"><span class="dot" style="background:#2563eb"></span>Service Task (Zeebe)</span>
+    <span class="pill" data-filter="user" onclick="toggleFilter('user')"><span class="dot" style="background:#0d9488"></span>User Task (Tasklist)</span>
+    <span class="pill" data-filter="dmn" onclick="toggleFilter('dmn')"><span class="dot" style="background:#7c3aed"></span>Business Rule (DMN)</span>
+    <span class="pill" data-filter="call" onclick="toggleFilter('call')"><span class="dot" style="background:#d97706"></span>Call Activity</span>
+    <span class="pill" data-filter="event" onclick="toggleFilter('event')"><span class="dot" style="background:#dc2626"></span>Events & Boundaries</span>
+    <span class="pill" data-filter="gw" onclick="toggleFilter('gw')"><span class="dot" style="background:#64748b"></span>Gateways</span>
+  </div>
+</div>
+
+<div class="workspace" id="diagram-workspace">
+  <div class="canvas-wrap" id="canvas-wrap">
+    <div class="diagram-banner" id="diagram-banner">
+      <h2 id="banner-title"></h2>
+      <p id="banner-sub"></p>
+    </div>
+    <div id="svg-container"></div>
+  </div>
+  <aside class="inspector">
+    <div class="insp-header">
+      <h3 id="insp-title">Camunda Modeler Inspector</h3>
+      <button class="btn" style="padding:3px 7px;font-size:11px;" onclick="showIndex()">All Nodes</button>
+    </div>
+    <div class="insp-body" id="insp-body"></div>
+  </aside>
+</div>
+
+<div id="ref-panel">
+  <h2 style="margin-top:0;font-size:18px;color:#0f172a;">DMN Decision Tables (Ready to Build in Camunda Modeler)</h2>
+  <div class="ref-grid">
+    <div class="card">
+      <h3>1. Case 3 — <code>dmn_chemical_kit_pricing</code> (Hit Policy: UNIQUE)</h3>
+      <div class="sub">Eliminates chemical guesswork at central store & standardizes job duration and pricing.</div>
+      <table class="dmn">
+        <thead><tr>
+          <th class="in-col">pestType</th><th class="in-col">propertySqFt</th><th class="in-col">isAMC</th>
+          <th class="out-col">chemicalSKUList</th><th class="out-col">estDurationMins</th><th class="out-col">serviceFeeINR</th>
+        </tr></thead>
+        <tbody>
+          <tr><td>"Cockroach"</td><td>&lt;= 1500</td><td>false</td><td>["GEL-FIP-30g", "SPRAY-PYR-250ml"]</td><td>45</td><td>999</td></tr>
+          <tr><td>"Termite"</td><td>&lt;= 2000</td><td>false</td><td>["IMID-30.5-1L", "DRILL-INJ-KIT"]</td><td>180</td><td>4500</td></tr>
+          <tr><td>"Rodent"</td><td>&gt; 1500</td><td>false</td><td>["BAIT-BROM-500g", "GLUE-TRAPS-12"]</td><td>60</td><td>1499</td></tr>
+          <tr><td>"Bedbug"</td><td>&lt;= 1500</td><td>false</td><td>["PYR-RESID-500ml", "STEAM-UNIT"]</td><td>120</td><td>2499</td></tr>
+          <tr><td>- (Any)</td><td>-</td><td>true</td><td>Match pestType rule above</td><td>60</td><td>0 (Covered)</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h3>2. Case 4 — <code>dmn_replenishment_sourcing</code> (Hit Policy: FIRST)</h3>
+      <div class="sub">Combines ABC-FSN classification, peer warehouse surplus, and tiered PO approval thresholds.</div>
+      <table class="dmn">
+        <thead><tr>
+          <th class="in-col">surplusQty &gt;= deficit</th><th class="in-col">surplusQty &gt; 0</th><th class="in-col">estValueINR</th>
+          <th class="out-col">sourcingMode</th><th class="out-col">approvalLevel</th>
+        </tr></thead>
+        <tbody>
+          <tr><td>true</td><td>true</td><td>-</td><td>"INTER_WH_TRANSFER"</td><td>"AUTO"</td></tr>
+          <tr><td>false</td><td>true</td><td>&lt;= 200000</td><td>"SPLIT_TRANSFER_AND_PO"</td><td>"AUTO"</td></tr>
+          <tr><td>false</td><td>false</td><td>&lt;= 200000</td><td>"VENDOR_PO"</td><td>"AUTO"</td></tr>
+          <tr><td>false</td><td>-</td><td>(200000..1000000]</td><td>"VENDOR_PO" / "SPLIT"</td><td>"MANAGER"</td></tr>
+          <tr><td>false</td><td>-</td><td>&gt; 1000000</td><td>"VENDOR_PO"</td><td>"DIRECTOR"</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h3>3. Case 4 — <code>dmn_grn_acceptance</code> (Hit Policy: FIRST)</h3>
+      <div class="sub">Hard automated quality & shelf-life gate at receiving dock before putaway.</div>
+      <table class="dmn">
+        <thead><tr>
+          <th class="in-col">remainingShelfLifePct</th><th class="in-col">tempOk</th><th class="in-col">abs(qtyVarPct)</th>
+          <th class="out-col">grnStatus</th><th class="out-col">rejectReason</th>
+        </tr></thead>
+        <tbody>
+          <tr><td>&lt; 75</td><td>-</td><td>-</td><td>"REJECT"</td><td>"SHORT_SHELF_LIFE"</td></tr>
+          <tr><td>-</td><td>false</td><td>-</td><td>"REJECT"</td><td>"COLD_CHAIN_BREACH"</td></tr>
+          <tr><td>&gt;= 75</td><td>true</td><td>&gt; 2.0</td><td>"REJECT"</td><td>"QTY_VARIANCE"</td></tr>
+          <tr><td>&gt;= 75</td><td>true</td><td>&lt;= 2.0</td><td>"ACCEPT"</td><td>"NONE"</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h3>4. Case 4 — <code>dmn_expiry_disposition</code> & <code>dmn_emergency_sourcing</code></h3>
+      <div class="sub">Proactive multi-bucket expiry recovery + governed urgent-order sourcing guardrails.</div>
+      <table class="dmn">
+        <thead><tr>
+          <th class="in-col">daysToExpiry</th><th class="in-col">otherWHVelocity</th><th class="in-col">vendorReturnable</th>
+          <th class="out-col">expiryAction</th><th class="out-col">discountPct</th>
+        </tr></thead>
+        <tbody>
+          <tr><td>[90..180]</td><td>"HIGH"</td><td>-</td><td>"REBALANCE_WH"</td><td>0</td></tr>
+          <tr><td>[60..120]</td><td>"LOW"</td><td>false</td><td>"PROMO_DISCOUNT"</td><td>15–25%</td></tr>
+          <tr><td>[45..90]</td><td>"LOW"</td><td>true</td><td>"VENDOR_RETURN"</td><td>0 (Credit Note)</td></tr>
+          <tr><td>&lt; 30</td><td>-</td><td>-</td><td>"QUARANTINE_DISPOSE"</td><td>Hard WMS Lock</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <h2 style="font-size:18px;color:#0f172a;">Camunda Optimize KPI Dashboards (As-Is vs. To-Be Targets)</h2>
+  <div class="ref-grid">
+    <div class="card">
+      <h3>Case 3: GreenShield Pest Management KPIs</h3>
+      <div class="sub">Tracked natively via Zeebe timestamps, process variables, and Optimize heatmaps.</div>
+      <div class="kpi-row">
+        <div class="kpi-tile"><div class="k-name">30-Day Callback (Rework) Rate</div><div class="k-val">18% → &lt; 5%</div><div class="k-src">Optimize: Count(Catch_CallbackReported) / Total Closed</div></div>
+        <div class="kpi-tile"><div class="k-name">Invoice-to-Completion Lag</div><div class="k-val">~10 Days → &lt; 10 Mins</div><div class="k-src">Optimize Duration: End(SubField) → End(InstantInvoice)</div></div>
+        <div class="kpi-tile"><div class="k-name">AMC Quarterly Adherence</div><div class="k-val">Frequent Misses → &gt; 98%</div><div class="k-src">Optimize: On-time AMC CallActivity completions</div></div>
+        <div class="kpi-tile"><div class="k-name">Wrong Chemical / Area Rate</div><div class="k-val">Frequent → &lt; 1%</div><div class="k-src">Optimize: Count(Boundary_ScopeMismatch) / Total</div></div>
+        <div class="kpi-tile"><div class="k-name">Auto-Dispatch STP Rate</div><div class="k-val">0% → &gt; 85%</div><div class="k-src">Optimize: allocationFound == true branch %</div></div>
+        <div class="kpi-tile"><div class="k-name">On-Time Arrival (SLA)</div><div class="k-val">Unmeasured → &gt; 92%</div><div class="k-src">Optimize: Instances without Boundary_TechLate30m</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Case 4: MediQuick Distributors KPIs</h3>
+      <div class="sub">Tracked across WH-1, WH-2, WH-3 using Zeebe process variables and Optimize alerts.</div>
+      <div class="kpi-row">
+        <div class="kpi-tile"><div class="k-name">Fast-Mover Stockout Rate</div><div class="k-val">12% → &lt; 2%</div><div class="k-src">Optimize: Urgent stockout events / Total Fast-Mover orders</div></div>
+        <div class="kpi-tile"><div class="k-name">Expiry Write-Off % of Stock</div><div class="k-val">6% → &lt; 1.5%</div><div class="k-src">Optimize: Sum(writeoffValueINR) / Total Inventory Value</div></div>
+        <div class="kpi-tile"><div class="k-name">Emergency Premium Spend %</div><div class="k-val">High/Untracked → &lt; 2%</div><div class="k-src">Optimize: Sum(premiumSpendINR where isEmergencyPO=true)</div></div>
+        <div class="kpi-tile"><div class="k-name">Inventory Record Accuracy (IRA)</div><div class="k-val">Unknown → &gt; 99%</div><div class="k-src">Optimize: Cycle Count instances with variancePct &lt;= 1%</div></div>
+        <div class="kpi-tile"><div class="k-name">Dock-to-Stock Cycle Time</div><div class="k-val">Days (Manual) → &lt; 4 Hrs</div><div class="k-src">Optimize Duration: Catch_GoodsArrived → PostGRN_FEFO</div></div>
+        <div class="kpi-tile"><div class="k-name">Inter-WH Rebalance Recovery</div><div class="k-val">Ad-hoc Phone → &gt; 70%</div><div class="k-src">Optimize: Near-expiry value saved via CallActivity_Transfer</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const DIAGRAMS = {
+  "case3": {
+    "id": "case3",
+    "title": "Case 3: GreenShield Pest Management \u2014 To-Be BPMN 2.0",
+    "subtitle": "End-to-End Service Delivery, Technician Mobile Workflow, Instant Billing, 30-Day Callback Warranty & Quarterly AMC Scheduler",
+    "width": 2380,
+    "height": 1040,
+    "pools": [
+      {
+        "id": "p_cust",
+        "label": "Customer (Home / Office \u2014 External Pool)",
+        "x": 20,
+        "y": 20,
+        "w": 2330,
+        "h": 72,
+        "blackbox": true,
+        "color": "#f1f5f9"
+      },
+      {
+        "id": "p_gs",
+        "label": "GreenShield Pest Management (Main Process: greenshield_service_delivery)",
+        "x": 20,
+        "y": 115,
+        "w": 2330,
+        "h": 715,
+        "blackbox": false,
+        "lanes": [
+          {
+            "id": "l_auto",
+            "label": "Digital Intake &\nZeebe Workers",
+            "y": 115,
+            "h": 145,
+            "bg": "#f8fafc"
+          },
+          {
+            "id": "l_coord",
+            "label": "Operations\nCoordinator",
+            "y": 260,
+            "h": 125,
+            "bg": "#fffbeb"
+          },
+          {
+            "id": "l_store",
+            "label": "Central Store /\nInventory Clerk",
+            "y": 385,
+            "h": 125,
+            "bg": "#f0fdf4"
+          },
+          {
+            "id": "l_tech",
+            "label": "Field Technician\n(Mobile App)",
+            "y": 510,
+            "h": 175,
+            "bg": "#eff6ff"
+          },
+          {
+            "id": "l_fin",
+            "label": "Finance & CRM\n(Billing/Warranty)",
+            "y": 685,
+            "h": 145,
+            "bg": "#faf5ff"
+          }
+        ]
+      },
+      {
+        "id": "p_amc",
+        "label": "AMC Recurring Scheduler (greenshield_amc_scheduler)",
+        "x": 20,
+        "y": 860,
+        "w": 2330,
+        "h": 155,
+        "blackbox": false,
+        "lanes": [
+          {
+            "id": "l_amc",
+            "label": "Zeebe Timer &\nCRM Engine",
+            "y": 860,
+            "h": 155,
+            "bg": "#ecfeff"
+          }
+        ]
+      }
+    ],
+    "containers": [
+      {
+        "id": "sub_field",
+        "type": "subprocess",
+        "label": "Expanded Sub-Process: Technician Field Execution (Mobile App Workflow)",
+        "x": 935,
+        "y": 522,
+        "w": 680,
+        "h": 148,
+        "dashed": false,
+        "meta": {
+          "bpmnType": "Expanded Embedded Sub-Process",
+          "camundaId": "SubProcess_FieldExecution",
+          "lane": "Field Technician (Mobile App)",
+          "implementation": "Container grouping GPS navigation, geofence check-in, treatment, and digital report capture with shared boundary exception handlers.",
+          "inputs": [
+            "assignedTechId",
+            "geoCoords",
+            "chemicalSKUList",
+            "startOTP"
+          ],
+          "outputs": [
+            "serviceReportId",
+            "chemicalsUsed",
+            "customerSignatureUrl",
+            "completionTimestamp"
+          ],
+          "wasteEliminated": "Eliminates wrong-area visits, wrong chemicals on site, paper reports, and silent cancellations."
+        }
+      },
+      {
+        "id": "sub_status_evt",
+        "type": "event_subprocess",
+        "label": "Event Sub-Process (Non-Interrupting): Customer Live Status Inquiry",
+        "x": 1820,
+        "y": 125,
+        "w": 490,
+        "h": 122,
+        "dashed": true,
+        "meta": {
+          "bpmnType": "Non-Interrupting Event Sub-Process",
+          "camundaId": "EventSubProcess_StatusInquiry",
+          "lane": "Digital Intake & Zeebe Workers",
+          "implementation": "Listens across entire process lifecycle for WhatsApp 'Track Technician' messages without interrupting active service.",
+          "inputs": [
+            "bookingId",
+            "customerPhone"
+          ],
+          "outputs": [
+            "liveEtaSent"
+          ],
+          "wasteEliminated": "Eliminates lack of visibility and manual status-check phone calls to coordinator."
+        }
+      }
+    ],
+    "nodes": [
+      {
+        "id": "c3_start",
+        "type": "start_message",
+        "x": 125,
+        "y": 187,
+        "label": "Booking\nReceived",
+        "meta": {
+          "bpmnType": "Message Start Event",
+          "camundaId": "StartEvent_BookingReceived",
+          "lane": "Digital Intake & Zeebe Workers",
+          "implementation": "Message Name: msg_greenshield_booking (triggered by WhatsApp Bot, Web Form, CRM Call Entry, or AMC Call Activity)",
+          "inputs": [
+            "customerId",
+            "phone",
+            "address",
+            "pestType",
+            "propertySqFt",
+            "preferredSlot",
+            "isAMC"
+          ],
+          "outputs": [
+            "bookingId"
+          ],
+          "wasteEliminated": "Eliminates paper job slips, multi-channel fragmentation, and data loss."
+        }
+      },
+      {
+        "id": "c3_validate",
+        "type": "service_task",
+        "x": 220,
+        "y": 152,
+        "w": 135,
+        "h": 70,
+        "label": "Validate & Geocode\nCustomer Address",
+        "meta": {
+          "bpmnType": "Service Task",
+          "camundaId": "Task_ValidateGeocode",
+          "lane": "Digital Intake & Zeebe Workers",
+          "implementation": "Zeebe Job Worker \u2014 type: 'greenshield.crm.validate-geocode' (retries: 3)",
+          "inputs": [
+            "customerId",
+            "address"
+          ],
+          "outputs": [
+            "geoCoords",
+            "kolkataZone",
+            "serviceHistory",
+            "validAddress"
+          ],
+          "wasteEliminated": "Eliminates technicians being sent to the wrong area/address."
+        }
+      },
+      {
+        "id": "c3_dmn_chem",
+        "type": "dmn_task",
+        "x": 395,
+        "y": 152,
+        "w": 145,
+        "h": 70,
+        "label": "Determine Chemical\nKit & Pricing (DMN)",
+        "meta": {
+          "bpmnType": "Business Rule Task (DMN)",
+          "camundaId": "Task_DMN_ChemicalKit",
+          "lane": "Digital Intake & Zeebe Workers",
+          "implementation": "DMN Decision ID: 'dmn_chemical_kit_pricing' | Result Variable: 'kitPlan'",
+          "inputs": [
+            "pestType",
+            "propertyType",
+            "propertySqFt",
+            "isAMC"
+          ],
+          "outputs": [
+            "chemicalSKUList",
+            "chemicalQuantities",
+            "equipmentList",
+            "estDurationMins",
+            "serviceFeeINR",
+            "requiredCert"
+          ],
+          "wasteEliminated": "Eliminates guesswork on chemical types/quantities at central store."
+        }
+      },
+      {
+        "id": "c3_dispatch",
+        "type": "service_task",
+        "x": 580,
+        "y": 152,
+        "w": 145,
+        "h": 70,
+        "label": "Auto-Assign Tech\n& Optimize Route",
+        "meta": {
+          "bpmnType": "Service Task",
+          "camundaId": "Task_SmartDispatch",
+          "lane": "Digital Intake & Zeebe Workers",
+          "implementation": "Zeebe Job Worker \u2014 type: 'greenshield.dispatch.route-optimizer'",
+          "inputs": [
+            "kolkataZone",
+            "geoCoords",
+            "preferredSlot",
+            "requiredCert",
+            "estDurationMins"
+          ],
+          "outputs": [
+            "assignedTechId",
+            "techName",
+            "slotStart",
+            "allocationFound"
+          ],
+          "wasteEliminated": "Eliminates ad-hoc phone dispatch and inefficient cross-city travel."
+        }
+      },
+      {
+        "id": "c3_gw_alloc",
+        "type": "gw_xor",
+        "x": 765,
+        "y": 187,
+        "label": "Tech\nFound?",
+        "meta": {
+          "bpmnType": "Exclusive Gateway (XOR)",
+          "camundaId": "Gateway_TechFound",
+          "lane": "Digital Intake & Zeebe Workers",
+          "implementation": "Default: = allocationFound == true | Exception path: = allocationFound == false",
+          "inputs": [
+            "allocationFound"
+          ],
+          "outputs": [],
+          "wasteEliminated": "Automates 85\u201390% of routine bookings; routes only exceptions to humans."
+        }
+      },
+      {
+        "id": "c3_pg_prep",
+        "type": "gw_parallel",
+        "x": 855,
+        "y": 187,
+        "label": "Parallel\nPrep",
+        "meta": {
+          "bpmnType": "Parallel Gateway (AND Split)",
+          "camundaId": "Gateway_PrepSplit",
+          "lane": "Digital Intake & Zeebe Workers",
+          "implementation": "Splits concurrently: (1) Send Customer WhatsApp Confirmation + OTP and (2) Reserve & Pick Chemical Kit in Store.",
+          "inputs": [],
+          "outputs": [],
+          "wasteEliminated": "Eliminates sequential waiting between customer confirmation and store preparation."
+        }
+      },
+      {
+        "id": "c3_confirm",
+        "type": "service_task",
+        "x": 935,
+        "y": 152,
+        "w": 145,
+        "h": 70,
+        "label": "Send WhatsApp\nConfirm & OTP",
+        "meta": {
+          "bpmnType": "Service Task",
+          "camundaId": "Task_SendConfirm",
+          "lane": "Digital Intake & Zeebe Workers",
+          "implementation": "Zeebe Job Worker \u2014 type: 'greenshield.notify.whatsapp-confirm'",
+          "inputs": [
+            "phone",
+            "techName",
+            "slotStart",
+            "startOTP"
+          ],
+          "outputs": [
+            "confirmMsgId"
+          ],
+          "wasteEliminated": "Eliminates manual confirmation calls and no-shows."
+        }
+      },
+      {
+        "id": "c3_pg_prep_join",
+        "type": "gw_parallel",
+        "x": 1145,
+        "y": 187,
+        "label": "Prep\nDone",
+        "meta": {
+          "bpmnType": "Parallel Gateway (AND Join)",
+          "camundaId": "Gateway_PrepJoin",
+          "lane": "Digital Intake & Zeebe Workers",
+          "implementation": "Synchronizes customer notification AND barcode-verified chemical kit handover before field execution.",
+          "inputs": [],
+          "outputs": [],
+          "wasteEliminated": "Ensures technician never leaves store without verified kit."
+        }
+      },
+      {
+        "id": "c3_sync_erp",
+        "type": "service_task",
+        "x": 1650,
+        "y": 152,
+        "w": 145,
+        "h": 70,
+        "label": "Sync Report &\nDeduct Stock",
+        "meta": {
+          "bpmnType": "Service Task",
+          "camundaId": "Task_SyncReportInventory",
+          "lane": "Digital Intake & Zeebe Workers",
+          "implementation": "Zeebe Job Worker \u2014 type: 'greenshield.erp.sync-report-stock'",
+          "inputs": [
+            "serviceReportId",
+            "chemicalsUsed",
+            "chemicalQuantities"
+          ],
+          "outputs": [
+            "stockDeducted",
+            "chemicalVariance"
+          ],
+          "wasteEliminated": "Eliminates duplicate data entry and multi-day reporting lag."
+        }
+      },
+      {
+        "id": "c3_evt_start",
+        "type": "start_message_nonint",
+        "x": 1875,
+        "y": 190,
+        "label": "Status\nQuery",
+        "meta": {
+          "bpmnType": "Non-Interrupting Message Start Event (Event Sub-Process)",
+          "camundaId": "StartEvent_StatusQuery",
+          "lane": "Digital Intake & Zeebe Workers",
+          "implementation": "Message: msg_customer_status_query | Correlation Key: = bookingId",
+          "inputs": [
+            "bookingId"
+          ],
+          "outputs": [],
+          "wasteEliminated": "Instant automated self-service visibility."
+        }
+      },
+      {
+        "id": "c3_evt_reply",
+        "type": "service_task",
+        "x": 1955,
+        "y": 157,
+        "w": 145,
+        "h": 65,
+        "label": "Fetch GPS ETA &\nAuto-Reply",
+        "meta": {
+          "bpmnType": "Service Task",
+          "camundaId": "Task_AutoReplyStatus",
+          "lane": "Digital Intake & Zeebe Workers",
+          "implementation": "Zeebe Job Worker \u2014 type: 'greenshield.notify.live-eta'",
+          "inputs": [
+            "assignedTechId",
+            "phone"
+          ],
+          "outputs": [
+            "etaReplySent"
+          ],
+          "wasteEliminated": "Zero coordinator interruption for 'where is my technician' queries."
+        }
+      },
+      {
+        "id": "c3_evt_end",
+        "type": "end_none",
+        "x": 2155,
+        "y": 190,
+        "label": "Reply\nSent",
+        "meta": {
+          "bpmnType": "None End Event",
+          "camundaId": "EndEvent_StatusSent",
+          "lane": "Digital Intake & Zeebe Workers",
+          "implementation": "Ends non-interrupting inquiry sub-process.",
+          "inputs": [],
+          "outputs": [],
+          "wasteEliminated": "Clean sub-process termination."
+        }
+      },
+      {
+        "id": "c3_manual_disp",
+        "type": "user_task",
+        "x": 700,
+        "y": 290,
+        "w": 145,
+        "h": 66,
+        "label": "Manual Dispatch /\nReschedule Slot",
+        "meta": {
+          "bpmnType": "User Task (Camunda Tasklist)",
+          "camundaId": "Task_ManualDispatch",
+          "lane": "Operations Coordinator",
+          "implementation": "Candidate Group: 'ops-coordinators' | Camunda Form: 'form_manual_dispatch'",
+          "inputs": [
+            "bookingId",
+            "kolkataZone",
+            "preferredSlot"
+          ],
+          "outputs": [
+            "assignedTechId",
+            "slotStart"
+          ],
+          "wasteEliminated": "Restricts coordinator work purely to genuine capacity exceptions."
+        }
+      },
+      {
+        "id": "c3_scope_exc",
+        "type": "user_task",
+        "x": 1220,
+        "y": 290,
+        "w": 155,
+        "h": 66,
+        "label": "Handle Site Scope /\nChemical Mismatch",
+        "meta": {
+          "bpmnType": "User Task (Camunda Tasklist)",
+          "camundaId": "Task_HandleMismatch",
+          "lane": "Operations Coordinator",
+          "implementation": "Candidate Group: 'ops-coordinators' | Triggered by Error Boundary Event (ERR_SCOPE_MISMATCH)",
+          "inputs": [
+            "mismatchReason",
+            "sitePhotos",
+            "bookingId"
+          ],
+          "outputs": [
+            "resolutionAction",
+            "updatedKitList"
+          ],
+          "wasteEliminated": "Structured exception handling instead of ad-hoc rework or abandoned visits."
+        }
+      },
+      {
+        "id": "c3_delay_notify",
+        "type": "service_task",
+        "x": 1030,
+        "y": 290,
+        "w": 145,
+        "h": 66,
+        "label": "Alert Coordinator\n& Customer Delay",
+        "meta": {
+          "bpmnType": "Service Task",
+          "camundaId": "Task_DelayAlert",
+          "lane": "Operations Coordinator",
+          "implementation": "Zeebe Job Worker \u2014 type: 'greenshield.notify.sla-delay' | Triggered by Non-Interrupting Timer Boundary (PT30M)",
+          "inputs": [
+            "bookingId",
+            "assignedTechId",
+            "phone"
+          ],
+          "outputs": [
+            "delayAlertSent"
+          ],
+          "wasteEliminated": "Proactive SLA visibility via Operate & WhatsApp before customer complains."
+        }
+      },
+      {
+        "id": "c3_res_kit",
+        "type": "service_task",
+        "x": 790,
+        "y": 414,
+        "w": 140,
+        "h": 66,
+        "label": "Generate Digital\nPick-List (WMS)",
+        "meta": {
+          "bpmnType": "Service Task",
+          "camundaId": "Task_ReserveKit",
+          "lane": "Central Store / Inventory Clerk",
+          "implementation": "Zeebe Job Worker \u2014 type: 'greenshield.wms.reserve-kit'",
+          "inputs": [
+            "chemicalSKUList",
+            "chemicalQuantities",
+            "bookingId"
+          ],
+          "outputs": [
+            "pickListId",
+            "batchAllocations"
+          ],
+          "wasteEliminated": "Removes manual verbal requests at the chemical store."
+        }
+      },
+      {
+        "id": "c3_pick_scan",
+        "type": "user_task",
+        "x": 970,
+        "y": 414,
+        "w": 150,
+        "h": 66,
+        "label": "Pick & Barcode-Scan\nChemical Kit",
+        "meta": {
+          "bpmnType": "User Task (Camunda Tasklist)",
+          "camundaId": "Task_PickScanKit",
+          "lane": "Central Store / Inventory Clerk",
+          "implementation": "Candidate Group: 'central-store-clerks' | Form validates scanned SKU barcodes against DMN pick-list.",
+          "inputs": [
+            "pickListId",
+            "chemicalSKUList"
+          ],
+          "outputs": [
+            "kitVerified",
+            "handoverTimestamp"
+          ],
+          "wasteEliminated": "Zero wrong chemicals carried to site; full batch traceability."
+        }
+      },
+      {
+        "id": "c3_sub_start",
+        "type": "start_none",
+        "x": 968,
+        "y": 598,
+        "label": "",
+        "meta": {
+          "bpmnType": "Sub-Process Start Event",
+          "camundaId": "StartEvent_SubField",
+          "lane": "Field Technician (Mobile App)",
+          "implementation": "Starts field execution once kit is verified and customer notified.",
+          "inputs": [],
+          "outputs": [],
+          "wasteEliminated": "Synchronized handoff."
+        }
+      },
+      {
+        "id": "c3_nav",
+        "type": "user_task",
+        "x": 1010,
+        "y": 565,
+        "w": 122,
+        "h": 66,
+        "label": "Accept Job &\nGPS Navigate",
+        "meta": {
+          "bpmnType": "User Task (Mobile Tasklist)",
+          "camundaId": "Task_TechNavigate",
+          "lane": "Field Technician (Mobile App)",
+          "implementation": "Assignee: = assignedTechId | Mobile App shows map pin, pest history, and verified kit checklist.",
+          "inputs": [
+            "geoCoords",
+            "address",
+            "pestType"
+          ],
+          "outputs": [
+            "arrivalTimestamp"
+          ],
+          "wasteEliminated": "Eliminates phone directions and wrong-area travel."
+        }
+      },
+      {
+        "id": "c3_geofence",
+        "type": "service_task",
+        "x": 1152,
+        "y": 565,
+        "w": 115,
+        "h": 66,
+        "label": "Verify GPS\n& Start OTP",
+        "meta": {
+          "bpmnType": "Service Task",
+          "camundaId": "Task_VerifyCheckin",
+          "lane": "Field Technician (Mobile App)",
+          "implementation": "Zeebe Job Worker \u2014 type: 'greenshield.gps.verify-checkin' (radius <= 200m + OTP check)",
+          "inputs": [
+            "techGps",
+            "geoCoords",
+            "enteredOTP",
+            "startOTP"
+          ],
+          "outputs": [
+            "checkinVerified"
+          ],
+          "wasteEliminated": "Prevents wrong-site treatment and confirms real arrival time."
+        }
+      },
+      {
+        "id": "c3_treat",
+        "type": "user_task",
+        "x": 1287,
+        "y": 565,
+        "w": 125,
+        "h": 66,
+        "label": "Inspect Site &\nApply Treatment",
+        "meta": {
+          "bpmnType": "User Task (Mobile Tasklist)",
+          "camundaId": "Task_InspectTreat",
+          "lane": "Field Technician (Mobile App)",
+          "implementation": "Assignee: = assignedTechId | Can throw BPMN Error 'ERR_SCOPE_MISMATCH' if infestation differs from booking.",
+          "inputs": [
+            "chemicalSKUList",
+            "serviceHistory"
+          ],
+          "outputs": [
+            "treatmentNotes",
+            "severityLevel"
+          ],
+          "wasteEliminated": "Guided SOP execution cuts 18% repeat-visit rate."
+        }
+      },
+      {
+        "id": "c3_report",
+        "type": "user_task",
+        "x": 1432,
+        "y": 565,
+        "w": 128,
+        "h": 66,
+        "label": "Digital Report,\nPhotos & Sign-off",
+        "meta": {
+          "bpmnType": "User Task (Mobile Tasklist)",
+          "camundaId": "Task_DigitalReport",
+          "lane": "Field Technician (Mobile App)",
+          "implementation": "Assignee: = assignedTechId | Mandatory before/after photos, chemicals used, & customer touch-screen signature.",
+          "inputs": [
+            "bookingId",
+            "chemicalSKUList"
+          ],
+          "outputs": [
+            "serviceReportId",
+            "chemicalsUsed",
+            "customerSignatureUrl"
+          ],
+          "wasteEliminated": "100% paperless; eliminates delayed back-office data entry."
+        }
+      },
+      {
+        "id": "c3_sub_end",
+        "type": "end_none",
+        "x": 1586,
+        "y": 598,
+        "label": "",
+        "meta": {
+          "bpmnType": "Sub-Process End Event",
+          "camundaId": "EndEvent_SubField",
+          "lane": "Field Technician (Mobile App)",
+          "implementation": "Completes field execution and immediately triggers ERP sync & instant billing.",
+          "inputs": [],
+          "outputs": [],
+          "wasteEliminated": "Zero handoff lag."
+        }
+      },
+      {
+        "id": "c3_bnd_delay",
+        "type": "bnd_timer_nonint",
+        "x": 1070,
+        "y": 565,
+        "label": "30m Late",
+        "meta": {
+          "bpmnType": "Non-Interrupting Timer Boundary Event",
+          "camundaId": "Boundary_TechLate30m",
+          "lane": "Field Technician (Mobile App)",
+          "implementation": "Timer Duration: PT30M past slotStart | Fires proactive delay alert without canceling task.",
+          "inputs": [
+            "slotStart"
+          ],
+          "outputs": [],
+          "wasteEliminated": "Proactive SLA tracking."
+        }
+      },
+      {
+        "id": "c3_bnd_err",
+        "type": "bnd_error",
+        "x": 1349,
+        "y": 565,
+        "label": "Scope\nError",
+        "meta": {
+          "bpmnType": "Interrupting Error Boundary Event",
+          "camundaId": "Boundary_ScopeMismatch",
+          "lane": "Field Technician (Mobile App)",
+          "implementation": "Error Code: ERR_SCOPE_MISMATCH | Routes immediately to Coordinator to revise kit/quote.",
+          "inputs": [],
+          "outputs": [
+            "mismatchReason"
+          ],
+          "wasteEliminated": "Prevents ineffective treatment and future callbacks."
+        }
+      },
+      {
+        "id": "c3_bnd_cancel",
+        "type": "bnd_message",
+        "x": 1520,
+        "y": 670,
+        "label": "Cancel",
+        "meta": {
+          "bpmnType": "Interrupting Message Boundary Event (on Sub-Process)",
+          "camundaId": "Boundary_CustomerCancel",
+          "lane": "Field Technician (Mobile App)",
+          "implementation": "Message: msg_customer_cancel | Correlation Key: = bookingId | Releases technician & kit immediately.",
+          "inputs": [
+            "bookingId"
+          ],
+          "outputs": [],
+          "wasteEliminated": "Stops wasted technician travel on last-minute cancellations."
+        }
+      },
+      {
+        "id": "c3_end_cancel",
+        "type": "end_none",
+        "x": 1520,
+        "y": 755,
+        "label": "Job\nCancelled",
+        "meta": {
+          "bpmnType": "None End Event (Cancelled)",
+          "camundaId": "EndEvent_Cancelled",
+          "lane": "Finance & CRM",
+          "implementation": "Logs cancellation and frees reserved stock/slot.",
+          "inputs": [],
+          "outputs": [],
+          "wasteEliminated": "Clean exception exit."
+        }
+      },
+      {
+        "id": "c3_pg_post",
+        "type": "gw_parallel",
+        "x": 1650,
+        "y": 755,
+        "label": "Post-\nService",
+        "meta": {
+          "bpmnType": "Parallel Gateway (AND Split)",
+          "camundaId": "Gateway_PostServiceSplit",
+          "lane": "Finance & CRM",
+          "implementation": "Triggers Instant Billing AND 24h CSAT + 30-Day Warranty Callback Monitoring in parallel.",
+          "inputs": [],
+          "outputs": [],
+          "wasteEliminated": "Decouples billing from follow-up; zero delay."
+        }
+      },
+      {
+        "id": "c3_gw_amc",
+        "type": "gw_xor",
+        "x": 1730,
+        "y": 722,
+        "label": "AMC?",
+        "meta": {
+          "bpmnType": "Exclusive Gateway (XOR)",
+          "camundaId": "Gateway_IsAMC",
+          "lane": "Finance & CRM",
+          "implementation": "= isAMC == true -> Update AMC Visit Counter | = isAMC == false -> Instant GST Invoice & UPI Link",
+          "inputs": [
+            "isAMC"
+          ],
+          "outputs": [],
+          "wasteEliminated": "Prevents billing errors for prepaid AMC customers."
+        }
+      },
+      {
+        "id": "c3_invoice",
+        "type": "service_task",
+        "x": 1805,
+        "y": 692,
+        "w": 135,
+        "h": 58,
+        "label": "Auto-Generate GST\nInvoice & UPI Link",
+        "meta": {
+          "bpmnType": "Service Task",
+          "camundaId": "Task_InstantInvoice",
+          "lane": "Finance & CRM",
+          "implementation": "Zeebe Job Worker \u2014 type: 'greenshield.billing.generate-invoice' (sends PDF + UPI link via WhatsApp in <5 mins)",
+          "inputs": [
+            "bookingId",
+            "serviceFeeINR",
+            "serviceReportId"
+          ],
+          "outputs": [
+            "invoiceId",
+            "paymentLink"
+          ],
+          "wasteEliminated": "Cuts 10-day billing lag down to <5 minutes!"
+        }
+      },
+      {
+        "id": "c3_catch_pay",
+        "type": "int_message",
+        "x": 1995,
+        "y": 721,
+        "label": "Payment\nReceived",
+        "meta": {
+          "bpmnType": "Intermediate Message Catch Event",
+          "camundaId": "Catch_PaymentReceived",
+          "lane": "Finance & CRM",
+          "implementation": "Message: msg_payment_settled | Correlation Key: = invoiceId | Attach Non-Interrupting Timer (R3/P3D) for auto-reminders.",
+          "inputs": [
+            "invoiceId"
+          ],
+          "outputs": [
+            "paymentRef"
+          ],
+          "wasteEliminated": "Automates payment reconciliation and collections follow-up."
+        }
+      },
+      {
+        "id": "c3_tmr_24h",
+        "type": "int_timer",
+        "x": 1730,
+        "y": 792,
+        "label": "Wait 24h",
+        "meta": {
+          "bpmnType": "Intermediate Timer Catch Event",
+          "camundaId": "Timer_Wait24hCSAT",
+          "lane": "Finance & CRM",
+          "implementation": "Duration: PT24H | Gives chemical treatment 24 hours to take effect before polling customer.",
+          "inputs": [],
+          "outputs": [],
+          "wasteEliminated": "Replaces 'no follow-up' with structured post-service care."
+        }
+      },
+      {
+        "id": "c3_csat",
+        "type": "service_task",
+        "x": 1805,
+        "y": 763,
+        "w": 135,
+        "h": 58,
+        "label": "Send CSAT &\nPest-Clear Check",
+        "meta": {
+          "bpmnType": "Service Task",
+          "camundaId": "Task_SendCSAT",
+          "lane": "Finance & CRM",
+          "implementation": "Zeebe Job Worker \u2014 type: 'greenshield.crm.send-csat'",
+          "inputs": [
+            "phone",
+            "bookingId"
+          ],
+          "outputs": [
+            "surveyId"
+          ],
+          "wasteEliminated": "Captures quality metrics automatically for Camunda Optimize."
+        }
+      },
+      {
+        "id": "c3_ebg_warr",
+        "type": "gw_event",
+        "x": 1995,
+        "y": 792,
+        "label": "30-Day\nWindow",
+        "meta": {
+          "bpmnType": "Event-Based Gateway",
+          "camundaId": "Gateway_WarrantyWindow",
+          "lane": "Finance & CRM",
+          "implementation": "Races: (1) Customer reports pest callback within 30 days vs (2) 30-day Timer expires cleanly (First-Time Fix success).",
+          "inputs": [],
+          "outputs": [],
+          "wasteEliminated": "Tracks and drives down the 18% callback rate systematically."
+        }
+      },
+      {
+        "id": "c3_catch_cb",
+        "type": "int_message",
+        "x": 2075,
+        "y": 755,
+        "label": "Callback\nIssue",
+        "meta": {
+          "bpmnType": "Intermediate Message Catch Event",
+          "camundaId": "Catch_CallbackReported",
+          "lane": "Finance & CRM",
+          "implementation": "Message: msg_warranty_callback | Correlation Key: = bookingId",
+          "inputs": [
+            "bookingId"
+          ],
+          "outputs": [
+            "callbackReason"
+          ],
+          "wasteEliminated": "Captures exact root cause of callbacks."
+        }
+      },
+      {
+        "id": "c3_call_revisit",
+        "type": "call_activity",
+        "x": 2135,
+        "y": 725,
+        "w": 122,
+        "h": 60,
+        "label": "Call: Priority\nWarranty Revisit",
+        "meta": {
+          "bpmnType": "Call Activity",
+          "camundaId": "CallActivity_WarrantyRevisit",
+          "lane": "Finance & CRM",
+          "implementation": "Called Process: 'greenshield_service_delivery' | Passes priority='HIGH', isWarrantyRework=true, seniorTechOnly=true, serviceFeeINR=0.",
+          "inputs": [
+            "bookingId",
+            "callbackReason",
+            "assignedTechId"
+          ],
+          "outputs": [
+            "revisitCompleted"
+          ],
+          "wasteEliminated": "Structured root-cause rework with senior tech & zero billing confusion."
+        }
+      },
+      {
+        "id": "c3_tmr_30d",
+        "type": "int_timer",
+        "x": 2075,
+        "y": 805,
+        "label": "30d OK",
+        "meta": {
+          "bpmnType": "Intermediate Timer Catch Event",
+          "camundaId": "Timer_30DayClear",
+          "lane": "Finance & CRM",
+          "implementation": "Duration: P30D | Marks job as First-Time-Right (FTR) in Optimize.",
+          "inputs": [],
+          "outputs": [
+            "firstTimeRight"
+          ],
+          "wasteEliminated": "Provides accurate FTR KPI."
+        }
+      },
+      {
+        "id": "c3_end_main",
+        "type": "end_none",
+        "x": 2305,
+        "y": 755,
+        "label": "Closed",
+        "meta": {
+          "bpmnType": "None End Event",
+          "camundaId": "EndEvent_ServiceClosed",
+          "lane": "Finance & CRM",
+          "implementation": "Process completes; full metrics published to Camunda Optimize.",
+          "inputs": [],
+          "outputs": [],
+          "wasteEliminated": "End-to-end lifecycle visibility."
+        }
+      },
+      {
+        "id": "c3_amc_start",
+        "type": "start_timer",
+        "x": 125,
+        "y": 935,
+        "label": "Daily 7AM\n(R/P1D)",
+        "meta": {
+          "bpmnType": "Timer Start Event (Cycle)",
+          "camundaId": "StartEvent_AMCDailyCron",
+          "lane": "AMC Recurring Scheduler",
+          "implementation": "Timer Cycle: R/P1D (or Cron: 0 0 7 * * ?) \u2014 runs automatically every morning.",
+          "inputs": [],
+          "outputs": [],
+          "wasteEliminated": "Eliminates missed quarterly AMC visits!"
+        }
+      },
+      {
+        "id": "c3_amc_query",
+        "type": "service_task",
+        "x": 225,
+        "y": 902,
+        "w": 155,
+        "h": 66,
+        "label": "Query Active AMCs\nDue in Next 7 Days",
+        "meta": {
+          "bpmnType": "Service Task",
+          "camundaId": "Task_QueryDueAMCs",
+          "lane": "AMC Recurring Scheduler",
+          "implementation": "Zeebe Job Worker \u2014 type: 'greenshield.amc.fetch-due-contracts'",
+          "inputs": [
+            "lookaheadDays = 7"
+          ],
+          "outputs": [
+            "dueContractList"
+          ],
+          "wasteEliminated": "Zero reliance on human spreadsheets or memory for quarterly schedules."
+        }
+      },
+      {
+        "id": "c3_amc_remind",
+        "type": "service_task",
+        "x": 430,
+        "y": 902,
+        "w": 160,
+        "h": 66,
+        "label": "Send WhatsApp Slot\nReminder (Multi-Inst)",
+        "meta": {
+          "bpmnType": "Service Task (Parallel Multi-Instance |||)",
+          "camundaId": "Task_SendAMCReminder",
+          "lane": "AMC Recurring Scheduler",
+          "implementation": "Input Collection: = dueContractList | Input Element: 'contract' | Worker: 'greenshield.notify.amc-slot-invite'",
+          "inputs": [
+            "contract"
+          ],
+          "outputs": [
+            "proposedSlot"
+          ],
+          "wasteEliminated": "Automated proactive outreach to every AMC client."
+        }
+      },
+      {
+        "id": "c3_amc_ebg",
+        "type": "gw_event",
+        "x": 645,
+        "y": 935,
+        "label": "Slot\nConfirm?",
+        "meta": {
+          "bpmnType": "Event-Based Gateway",
+          "camundaId": "Gateway_AMCSlotConfirm",
+          "lane": "AMC Recurring Scheduler",
+          "implementation": "Waits for customer WhatsApp slot confirmation OR 48h timeout.",
+          "inputs": [],
+          "outputs": [],
+          "wasteEliminated": "Handles unresponsive customers gracefully."
+        }
+      },
+      {
+        "id": "c3_amc_msg",
+        "type": "int_message",
+        "x": 740,
+        "y": 898,
+        "label": "Confirmed",
+        "meta": {
+          "bpmnType": "Intermediate Message Catch Event",
+          "camundaId": "Catch_AMCSlotConfirmed",
+          "lane": "AMC Recurring Scheduler",
+          "implementation": "Message: msg_amc_slot_confirmed | Correlation Key: = contract.amcId",
+          "inputs": [
+            "contract.amcId"
+          ],
+          "outputs": [
+            "confirmedSlot"
+          ],
+          "wasteEliminated": "Self-service slot confirmation."
+        }
+      },
+      {
+        "id": "c3_amc_tmr",
+        "type": "int_timer",
+        "x": 740,
+        "y": 970,
+        "label": "48h Auto",
+        "meta": {
+          "bpmnType": "Intermediate Timer Catch Event",
+          "camundaId": "Timer_AMC48hTimeout",
+          "lane": "AMC Recurring Scheduler",
+          "implementation": "Duration: PT48H | Routes to Coordinator call or assigns default preferred slot.",
+          "inputs": [],
+          "outputs": [],
+          "wasteEliminated": "Prevents AMC jobs from stalling."
+        }
+      },
+      {
+        "id": "c3_amc_call",
+        "type": "call_activity",
+        "x": 850,
+        "y": 902,
+        "w": 175,
+        "h": 66,
+        "label": "Call Activity:\ngreenshield_service_delivery",
+        "meta": {
+          "bpmnType": "Call Activity",
+          "camundaId": "CallActivity_TriggerAMCService",
+          "lane": "AMC Recurring Scheduler",
+          "implementation": "Called Process ID: 'greenshield_service_delivery' | Passes isAMC=true, amcContractId, confirmedSlot, pestHistory.",
+          "inputs": [
+            "contract",
+            "confirmedSlot",
+            "isAMC = true"
+          ],
+          "outputs": [
+            "visitCompleted"
+          ],
+          "wasteEliminated": "Reuses the exact same operational process for recurring AMC jobs!"
+        }
+      },
+      {
+        "id": "c3_amc_end",
+        "type": "end_none",
+        "x": 1085,
+        "y": 935,
+        "label": "Quarter\nScheduled",
+        "meta": {
+          "bpmnType": "None End Event",
+          "camundaId": "EndEvent_AMCScheduled",
+          "lane": "AMC Recurring Scheduler",
+          "implementation": "Updates nextDueDate = +90 days in AMC database.",
+          "inputs": [],
+          "outputs": [],
+          "wasteEliminated": "100% AMC adherence."
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "c3_start",
+        "to": "c3_validate",
+        "type": "seq"
+      },
+      {
+        "from": "c3_validate",
+        "to": "c3_dmn_chem",
+        "type": "seq"
+      },
+      {
+        "from": "c3_dmn_chem",
+        "to": "c3_dispatch",
+        "type": "seq"
+      },
+      {
+        "from": "c3_dispatch",
+        "to": "c3_gw_alloc",
+        "type": "seq"
+      },
+      {
+        "from": "c3_gw_alloc",
+        "to": "c3_pg_prep",
+        "type": "seq",
+        "label": "Yes"
+      },
+      {
+        "from": "c3_gw_alloc",
+        "to": "c3_manual_disp",
+        "type": "seq",
+        "label": "No (Exception)",
+        "points": [
+          [
+            765,
+            210
+          ],
+          [
+            765,
+            290
+          ]
+        ]
+      },
+      {
+        "from": "c3_manual_disp",
+        "to": "c3_pg_prep",
+        "type": "seq",
+        "points": [
+          [
+            845,
+            323
+          ],
+          [
+            855,
+            323
+          ],
+          [
+            855,
+            210
+          ]
+        ]
+      },
+      {
+        "from": "c3_pg_prep",
+        "to": "c3_confirm",
+        "type": "seq"
+      },
+      {
+        "from": "c3_confirm",
+        "to": "c3_pg_prep_join",
+        "type": "seq"
+      },
+      {
+        "from": "c3_pg_prep",
+        "to": "c3_res_kit",
+        "type": "seq",
+        "points": [
+          [
+            855,
+            210
+          ],
+          [
+            855,
+            414
+          ]
+        ]
+      },
+      {
+        "from": "c3_res_kit",
+        "to": "c3_pick_scan",
+        "type": "seq"
+      },
+      {
+        "from": "c3_pick_scan",
+        "to": "c3_pg_prep_join",
+        "type": "seq",
+        "points": [
+          [
+            1120,
+            447
+          ],
+          [
+            1145,
+            447
+          ],
+          [
+            1145,
+            210
+          ]
+        ]
+      },
+      {
+        "from": "c3_pg_prep_join",
+        "to": "sub_field",
+        "type": "seq",
+        "points": [
+          [
+            1168,
+            187
+          ],
+          [
+            1195,
+            187
+          ],
+          [
+            1195,
+            522
+          ]
+        ]
+      },
+      {
+        "from": "c3_sub_start",
+        "to": "c3_nav",
+        "type": "seq"
+      },
+      {
+        "from": "c3_nav",
+        "to": "c3_geofence",
+        "type": "seq"
+      },
+      {
+        "from": "c3_geofence",
+        "to": "c3_treat",
+        "type": "seq"
+      },
+      {
+        "from": "c3_treat",
+        "to": "c3_report",
+        "type": "seq"
+      },
+      {
+        "from": "c3_report",
+        "to": "c3_sub_end",
+        "type": "seq"
+      },
+      {
+        "from": "c3_bnd_delay",
+        "to": "c3_delay_notify",
+        "type": "seq",
+        "points": [
+          [
+            1070,
+            549
+          ],
+          [
+            1070,
+            495
+          ],
+          [
+            1102,
+            495
+          ],
+          [
+            1102,
+            356
+          ]
+        ]
+      },
+      {
+        "from": "c3_bnd_err",
+        "to": "c3_scope_exc",
+        "type": "seq",
+        "points": [
+          [
+            1349,
+            549
+          ],
+          [
+            1349,
+            495
+          ],
+          [
+            1297,
+            495
+          ],
+          [
+            1297,
+            356
+          ]
+        ]
+      },
+      {
+        "from": "c3_scope_exc",
+        "to": "c3_res_kit",
+        "type": "seq",
+        "label": "Revise Kit",
+        "points": [
+          [
+            1220,
+            323
+          ],
+          [
+            1180,
+            323
+          ],
+          [
+            1180,
+            395
+          ],
+          [
+            885,
+            395
+          ],
+          [
+            885,
+            414
+          ]
+        ]
+      },
+      {
+        "from": "c3_bnd_cancel",
+        "to": "c3_end_cancel",
+        "type": "seq"
+      },
+      {
+        "from": "sub_field",
+        "to": "c3_sync_erp",
+        "type": "seq",
+        "points": [
+          [
+            1615,
+            598
+          ],
+          [
+            1635,
+            598
+          ],
+          [
+            1635,
+            187
+          ],
+          [
+            1650,
+            187
+          ]
+        ]
+      },
+      {
+        "from": "c3_sync_erp",
+        "to": "c3_pg_post",
+        "type": "seq",
+        "points": [
+          [
+            1722,
+            222
+          ],
+          [
+            1722,
+            660
+          ],
+          [
+            1650,
+            660
+          ],
+          [
+            1650,
+            732
+          ]
+        ]
+      },
+      {
+        "from": "c3_pg_post",
+        "to": "c3_gw_amc",
+        "type": "seq",
+        "points": [
+          [
+            1673,
+            755
+          ],
+          [
+            1690,
+            755
+          ],
+          [
+            1690,
+            722
+          ],
+          [
+            1707,
+            722
+          ]
+        ]
+      },
+      {
+        "from": "c3_gw_amc",
+        "to": "c3_invoice",
+        "type": "seq",
+        "label": "No"
+      },
+      {
+        "from": "c3_invoice",
+        "to": "c3_catch_pay",
+        "type": "seq"
+      },
+      {
+        "from": "c3_catch_pay",
+        "to": "c3_end_main",
+        "type": "seq",
+        "points": [
+          [
+            2013,
+            721
+          ],
+          [
+            2305,
+            721
+          ],
+          [
+            2305,
+            737
+          ]
+        ]
+      },
+      {
+        "from": "c3_pg_post",
+        "to": "c3_tmr_24h",
+        "type": "seq",
+        "points": [
+          [
+            1673,
+            755
+          ],
+          [
+            1690,
+            755
+          ],
+          [
+            1690,
+            792
+          ],
+          [
+            1712,
+            792
+          ]
+        ]
+      },
+      {
+        "from": "c3_tmr_24h",
+        "to": "c3_csat",
+        "type": "seq"
+      },
+      {
+        "from": "c3_csat",
+        "to": "c3_ebg_warr",
+        "type": "seq"
+      },
+      {
+        "from": "c3_ebg_warr",
+        "to": "c3_catch_cb",
+        "type": "seq",
+        "points": [
+          [
+            2018,
+            792
+          ],
+          [
+            2035,
+            792
+          ],
+          [
+            2035,
+            755
+          ],
+          [
+            2057,
+            755
+          ]
+        ]
+      },
+      {
+        "from": "c3_catch_cb",
+        "to": "c3_call_revisit",
+        "type": "seq"
+      },
+      {
+        "from": "c3_call_revisit",
+        "to": "c3_end_main",
+        "type": "seq"
+      },
+      {
+        "from": "c3_ebg_warr",
+        "to": "c3_tmr_30d",
+        "type": "seq",
+        "points": [
+          [
+            2018,
+            792
+          ],
+          [
+            2035,
+            792
+          ],
+          [
+            2035,
+            805
+          ],
+          [
+            2057,
+            805
+          ]
+        ]
+      },
+      {
+        "from": "c3_tmr_30d",
+        "to": "c3_end_main",
+        "type": "seq",
+        "points": [
+          [
+            2093,
+            805
+          ],
+          [
+            2305,
+            805
+          ],
+          [
+            2305,
+            773
+          ]
+        ]
+      },
+      {
+        "from": "c3_evt_start",
+        "to": "c3_evt_reply",
+        "type": "seq"
+      },
+      {
+        "from": "c3_evt_reply",
+        "to": "c3_evt_end",
+        "type": "seq"
+      },
+      {
+        "from": "c3_amc_start",
+        "to": "c3_amc_query",
+        "type": "seq"
+      },
+      {
+        "from": "c3_amc_query",
+        "to": "c3_amc_remind",
+        "type": "seq"
+      },
+      {
+        "from": "c3_amc_remind",
+        "to": "c3_amc_ebg",
+        "type": "seq"
+      },
+      {
+        "from": "c3_amc_ebg",
+        "to": "c3_amc_msg",
+        "type": "seq",
+        "points": [
+          [
+            668,
+            935
+          ],
+          [
+            690,
+            935
+          ],
+          [
+            690,
+            898
+          ],
+          [
+            722,
+            898
+          ]
+        ]
+      },
+      {
+        "from": "c3_amc_ebg",
+        "to": "c3_amc_tmr",
+        "type": "seq",
+        "points": [
+          [
+            668,
+            935
+          ],
+          [
+            690,
+            935
+          ],
+          [
+            690,
+            970
+          ],
+          [
+            722,
+            970
+          ]
+        ]
+      },
+      {
+        "from": "c3_amc_msg",
+        "to": "c3_amc_call",
+        "type": "seq",
+        "points": [
+          [
+            758,
+            898
+          ],
+          [
+            815,
+            898
+          ],
+          [
+            815,
+            935
+          ],
+          [
+            850,
+            935
+          ]
+        ]
+      },
+      {
+        "from": "c3_amc_tmr",
+        "to": "c3_amc_call",
+        "type": "seq",
+        "points": [
+          [
+            758,
+            970
+          ],
+          [
+            815,
+            970
+          ],
+          [
+            815,
+            935
+          ],
+          [
+            850,
+            935
+          ]
+        ]
+      },
+      {
+        "from": "c3_amc_call",
+        "to": "c3_amc_end",
+        "type": "seq"
+      },
+      {
+        "from": "p_cust",
+        "to": "c3_start",
+        "type": "msg",
+        "label": "WhatsApp / Web Booking",
+        "points": [
+          [
+            125,
+            92
+          ],
+          [
+            125,
+            169
+          ]
+        ]
+      },
+      {
+        "from": "c3_confirm",
+        "to": "p_cust",
+        "type": "msg",
+        "label": "Confirm + OTP",
+        "points": [
+          [
+            1007,
+            152
+          ],
+          [
+            1007,
+            92
+          ]
+        ]
+      },
+      {
+        "from": "c3_invoice",
+        "to": "p_cust",
+        "type": "msg",
+        "label": "GST Invoice + UPI",
+        "points": [
+          [
+            1845,
+            692
+          ],
+          [
+            1845,
+            675
+          ],
+          [
+            1810,
+            675
+          ],
+          [
+            1810,
+            92
+          ]
+        ]
+      },
+      {
+        "from": "p_cust",
+        "to": "c3_evt_start",
+        "type": "msg",
+        "label": "Track Tech?",
+        "points": [
+          [
+            1875,
+            92
+          ],
+          [
+            1875,
+            172
+          ]
+        ]
+      },
+      {
+        "from": "c3_evt_reply",
+        "to": "p_cust",
+        "type": "msg",
+        "label": "Live GPS ETA",
+        "points": [
+          [
+            2027,
+            157
+          ],
+          [
+            2027,
+            92
+          ]
+        ]
+      }
+    ]
+  },
+  "case4a": {
+    "id": "case4a",
+    "title": "Case 4A: MediQuick Distributors \u2014 Replenishment & Emergency Urgent-Order Exception",
+    "subtitle": "ROP Event Trigger, ABC-FSN DMN Strategy, Inter-Warehouse Rebalancing, Auto/Approved Vendor PO, FEFO Barcode GRN & Embedded Emergency Event Sub-Process",
+    "width": 2380,
+    "height": 1060,
+    "pools": [
+      {
+        "id": "p_vend",
+        "label": "Pharma Vendors / Backup Spot Suppliers (External Pool)",
+        "x": 20,
+        "y": 20,
+        "w": 2330,
+        "h": 68,
+        "blackbox": true,
+        "color": "#f1f5f9"
+      },
+      {
+        "id": "p_mq",
+        "label": "MediQuick Distributors (Main Process: mediquick_replenishment)",
+        "x": 20,
+        "y": 110,
+        "w": 2330,
+        "h": 840,
+        "blackbox": false,
+        "lanes": [
+          {
+            "id": "l_erp",
+            "label": "ERP / WMS &\nZeebe Workers",
+            "y": 110,
+            "h": 175,
+            "bg": "#f8fafc"
+          },
+          {
+            "id": "l_proc",
+            "label": "Procurement &\nCategory Team",
+            "y": 285,
+            "h": 155,
+            "bg": "#fffbeb"
+          },
+          {
+            "id": "l_wh",
+            "label": "Warehouse Ops\n(WH-1 / 2 / 3)",
+            "y": 440,
+            "h": 155,
+            "bg": "#f0fdf4"
+          },
+          {
+            "id": "l_qa",
+            "label": "Quality Assurance\n& Compliance",
+            "y": 595,
+            "h": 115,
+            "bg": "#fef2f2"
+          },
+          {
+            "id": "l_emerg",
+            "label": "Emergency Handler\n(Event Sub-Proc)",
+            "y": 710,
+            "h": 240,
+            "bg": "#fff1f2"
+          }
+        ]
+      },
+      {
+        "id": "p_hosp",
+        "label": "Hospital / Pharmacy Customer (Urgent Order Trigger \u2014 External Pool)",
+        "x": 20,
+        "y": 975,
+        "w": 2330,
+        "h": 68,
+        "blackbox": true,
+        "color": "#eff6ff"
+      }
+    ],
+    "containers": [
+      {
+        "id": "sub_vendor_po",
+        "type": "subprocess",
+        "label": "Expanded Sub-Process: Vendor Procurement & Delivery Tracking (SLA Monitored)",
+        "x": 960,
+        "y": 122,
+        "w": 725,
+        "h": 298,
+        "dashed": false,
+        "meta": {
+          "bpmnType": "Expanded Embedded Sub-Process",
+          "camundaId": "SubProcess_VendorProcurement",
+          "lane": "ERP/WMS + Procurement",
+          "implementation": "Handles tiered PO approval, EDI dispatch with >=75% shelf-life clause, ASN tracking, and delivery SLA monitoring.",
+          "inputs": [
+            "skuId",
+            "orderQty",
+            "approvalLevel",
+            "vendorId"
+          ],
+          "outputs": [
+            "poNumber",
+            "goodsArrived",
+            "deliveryDelayHrs"
+          ],
+          "wasteEliminated": "Eliminates over-approval on small POs, blind delivery waits, and short-dated supplier dumping."
+        }
+      },
+      {
+        "id": "sub_emergency",
+        "type": "event_subprocess",
+        "label": "Non-Interrupting Event Sub-Process (IN SAME MODEL): Emergency Urgent-Order Exception Handler",
+        "x": 135,
+        "y": 724,
+        "w": 2165,
+        "h": 210,
+        "dashed": true,
+        "meta": {
+          "bpmnType": "Non-Interrupting Event Sub-Process (Same Model Exception Pattern)",
+          "camundaId": "EventSubProcess_EmergencyOrder",
+          "lane": "Emergency Handler (Cross-Functional)",
+          "implementation": "Triggered anytime by Hospital Urgent Order Message (msg_urgent_order) OR Escalation Event (esc_stockout_risk) from delayed Vendor PO. Checks other 2 warehouses FIRST before approving capped spot-buy!",
+          "inputs": [
+            "skuId",
+            "urgentQty",
+            "destWarehouseId",
+            "customerSlaHrs"
+          ],
+          "outputs": [
+            "emergencyResolution",
+            "premiumSpendINR",
+            "regularPoAdjusted"
+          ],
+          "wasteEliminated": "Replaces chaotic premium emergency buying with structured Express Inter-WH transfer first, capped backup-vendor second, plus automatic adjustment of open regular POs to prevent future expiry."
+        }
+      }
+    ],
+    "nodes": [
+      {
+        "id": "c4_start",
+        "type": "start_message",
+        "x": 140,
+        "y": 197,
+        "label": "ROP Breach\n(Stock<=ROP)",
+        "meta": {
+          "bpmnType": "Message Start Event",
+          "camundaId": "StartEvent_ROPBreach",
+          "lane": "ERP / WMS & Zeebe Workers",
+          "implementation": "Message: msg_wms_rop_breach | Fired in real-time by WMS when availableStock <= dynamicROP for any SKU at WH-1/2/3.",
+          "inputs": [
+            "skuId",
+            "warehouseId",
+            "currentStock",
+            "dynamicROP"
+          ],
+          "outputs": [
+            "replenishId"
+          ],
+          "wasteEliminated": "Eliminates storekeeper 'feeling' stock is low (root cause of 12% stockouts)."
+        }
+      },
+      {
+        "id": "c4_net_stock",
+        "type": "service_task",
+        "x": 235,
+        "y": 162,
+        "w": 150,
+        "h": 70,
+        "label": "Query 3-WH Stock,\nVelocity & Expiries",
+        "meta": {
+          "bpmnType": "Service Task",
+          "camundaId": "Task_FetchNetworkStock",
+          "lane": "ERP / WMS & Zeebe Workers",
+          "implementation": "Zeebe Job Worker \u2014 type: 'mediquick.wms.network-snapshot'",
+          "inputs": [
+            "skuId",
+            "warehouseId"
+          ],
+          "outputs": [
+            "wh1Stock",
+            "wh2Stock",
+            "wh3Stock",
+            "abcClass",
+            "fsnClass",
+            "surplusWH",
+            "surplusQty",
+            "avgDailyDemand",
+            "openPOQty"
+          ],
+          "wasteEliminated": "Eliminates warehouse silos and blind ordering without demand data."
+        }
+      },
+      {
+        "id": "c4_dmn_src",
+        "type": "dmn_task",
+        "x": 425,
+        "y": 162,
+        "w": 155,
+        "h": 70,
+        "label": "ABC-FSN Sourcing &\nEOQ Rules (DMN)",
+        "meta": {
+          "bpmnType": "Business Rule Task (DMN)",
+          "camundaId": "Task_DMN_SourcingStrategy",
+          "lane": "ERP / WMS & Zeebe Workers",
+          "implementation": "DMN Decision ID: 'dmn_replenishment_sourcing' | Result Variable: 'sourcingPlan'",
+          "inputs": [
+            "abcClass",
+            "fsnClass",
+            "surplusQty",
+            "surplusDaysToExpiry",
+            "avgDailyDemand",
+            "estimatedValueINR"
+          ],
+          "outputs": [
+            "sourcingMode",
+            "transferQty",
+            "poOrderQty",
+            "approvalLevel"
+          ],
+          "wasteEliminated": "Prioritizes inter-WH rebalancing of slow/near-expiry surplus before buying fresh stock; computes exact EOQ."
+        }
+      },
+      {
+        "id": "c4_ig_split",
+        "type": "gw_or",
+        "x": 635,
+        "y": 197,
+        "label": "Sourcing\nMode (OR)",
+        "meta": {
+          "bpmnType": "Inclusive Gateway (OR Split)",
+          "camundaId": "Gateway_SourcingSplit",
+          "lane": "ERP / WMS & Zeebe Workers",
+          "implementation": "Activates Transfer Branch, Vendor PO Branch, OR BOTH simultaneously if surplus covers only part of deficit.",
+          "inputs": [
+            "sourcingMode"
+          ],
+          "outputs": [],
+          "wasteEliminated": "Flexible split replenishment without manual coordination."
+        }
+      },
+      {
+        "id": "c4_call_sto",
+        "type": "call_activity",
+        "x": 715,
+        "y": 475,
+        "w": 185,
+        "h": 76,
+        "label": "Call Activity:\nInter-WH FEFO Transfer\n(STO Pick -> Scan Receive)",
+        "meta": {
+          "bpmnType": "Call Activity",
+          "camundaId": "CallActivity_InterWHTransfer",
+          "lane": "Warehouse Ops (WH-1 / 2 / 3)",
+          "implementation": "Called Process: 'mediquick_inter_wh_transfer' | Creates digital STO, picks nearest-expiry batch (FEFO), scans dispatch & arrival with 24h transit SLA timer.",
+          "inputs": [
+            "skuId",
+            "surplusWH",
+            "warehouseId",
+            "transferQty"
+          ],
+          "outputs": [
+            "transferCompleted",
+            "transferredBatchNo"
+          ],
+          "wasteEliminated": "Eliminates phone-based inter-warehouse transfers and moves near-expiry stock to high-demand warehouses."
+        }
+      },
+      {
+        "id": "c4_po_gw_app",
+        "type": "gw_xor",
+        "x": 1005,
+        "y": 197,
+        "label": "Approval\nTier?",
+        "meta": {
+          "bpmnType": "Exclusive Gateway (XOR)",
+          "camundaId": "Gateway_POApprovalTier",
+          "lane": "ERP / WMS & Zeebe Workers",
+          "implementation": "= approvalLevel == 'AUTO' (routine fast movers < \u20b92L) skips human approval; 'MANAGER'/'DIRECTOR' routes to Tasklist.",
+          "inputs": [
+            "approvalLevel"
+          ],
+          "outputs": [],
+          "wasteEliminated": "Eliminates over-approval delays on routine Class B/C fast movers."
+        }
+      },
+      {
+        "id": "c4_po_approve",
+        "type": "user_task",
+        "x": 1065,
+        "y": 318,
+        "w": 150,
+        "h": 66,
+        "label": "Review & Approve\nHigh-Value PO",
+        "meta": {
+          "bpmnType": "User Task (Camunda Tasklist)",
+          "camundaId": "Task_ApprovePO",
+          "lane": "Procurement & Category Team",
+          "implementation": "Candidate Group: = approvalLevel == 'DIRECTOR' ? 'procurement-directors' : 'procurement-managers' | Form displays 90-day velocity & stockout risk.",
+          "inputs": [
+            "skuId",
+            "poOrderQty",
+            "estimatedValueINR",
+            "abcClass"
+          ],
+          "outputs": [
+            "poApproved",
+            "adjustedQty"
+          ],
+          "wasteEliminated": "Data-backed human governance only where value/risk warrants it."
+        }
+      },
+      {
+        "id": "c4_bnd_app_tmr",
+        "type": "bnd_timer_nonint",
+        "x": 1140,
+        "y": 384,
+        "label": "4h Escalate",
+        "meta": {
+          "bpmnType": "Non-Interrupting Timer Boundary Event",
+          "camundaId": "Boundary_POApprovalSLA",
+          "lane": "Procurement & Category Team",
+          "implementation": "Timer Duration: PT4H | Sends SLA escalation reminder so PO approvals never sit idle.",
+          "inputs": [],
+          "outputs": [],
+          "wasteEliminated": "Eliminates approval waiting waste."
+        }
+      },
+      {
+        "id": "c4_po_send",
+        "type": "service_task",
+        "x": 1245,
+        "y": 162,
+        "w": 150,
+        "h": 70,
+        "label": "Issue Digital PO\n(>=75% Shelf-Life)",
+        "meta": {
+          "bpmnType": "Service Task",
+          "camundaId": "Task_IssueDigitalPO",
+          "lane": "ERP / WMS & Zeebe Workers",
+          "implementation": "Zeebe Job Worker \u2014 type: 'mediquick.erp.dispatch-po' | Embeds mandatory min-remaining-shelf-life clause (>=75%) via EDI/Email.",
+          "inputs": [
+            "skuId",
+            "poOrderQty",
+            "vendorId"
+          ],
+          "outputs": [
+            "poNumber",
+            "expectedDeliveryDate"
+          ],
+          "wasteEliminated": "Prevents vendors from dumping short-expiry batches onto MediQuick."
+        }
+      },
+      {
+        "id": "c4_catch_asn",
+        "type": "int_message",
+        "x": 1450,
+        "y": 197,
+        "label": "Vendor\nASN",
+        "meta": {
+          "bpmnType": "Intermediate Message Catch Event",
+          "camundaId": "Catch_VendorASN",
+          "lane": "ERP / WMS & Zeebe Workers",
+          "implementation": "Message: msg_vendor_asn | Correlation Key: = poNumber | Receives batch/expiry preview & dispatch ETA.",
+          "inputs": [
+            "poNumber"
+          ],
+          "outputs": [
+            "asnEta",
+            "dispatchedBatches"
+          ],
+          "wasteEliminated": "Full inbound supply visibility."
+        }
+      },
+      {
+        "id": "c4_bnd_asn_tmr",
+        "type": "bnd_timer",
+        "x": 1450,
+        "y": 218,
+        "label": "24h No ASN",
+        "meta": {
+          "bpmnType": "Interrupting Timer Boundary Event",
+          "camundaId": "Boundary_ASNTimeout",
+          "lane": "Procurement & Category Team",
+          "implementation": "Duration: PT24H | Routes to Procurement to chase vendor or switch to backup supplier.",
+          "inputs": [],
+          "outputs": [],
+          "wasteEliminated": "Prevents silent vendor non-fulfillment."
+        }
+      },
+      {
+        "id": "c4_chase_vend",
+        "type": "user_task",
+        "x": 1380,
+        "y": 318,
+        "w": 145,
+        "h": 66,
+        "label": "Chase Vendor /\nSwitch Backup",
+        "meta": {
+          "bpmnType": "User Task (Camunda Tasklist)",
+          "camundaId": "Task_ChaseVendor",
+          "lane": "Procurement & Category Team",
+          "implementation": "Candidate Group: 'procurement-buyers' | Confirms revised ETA or re-routes PO to pre-approved secondary vendor.",
+          "inputs": [
+            "poNumber",
+            "vendorId"
+          ],
+          "outputs": [
+            "backupVendorId",
+            "revisedEta"
+          ],
+          "wasteEliminated": "Structured vendor exception recovery."
+        }
+      },
+      {
+        "id": "c4_catch_arr",
+        "type": "int_message",
+        "x": 1595,
+        "y": 197,
+        "label": "Goods\nArrived",
+        "meta": {
+          "bpmnType": "Intermediate Message Catch Event",
+          "camundaId": "Catch_GoodsArrived",
+          "lane": "ERP / WMS & Zeebe Workers",
+          "implementation": "Message: msg_dock_arrival | Correlation Key: = poNumber",
+          "inputs": [
+            "poNumber"
+          ],
+          "outputs": [
+            "dockReceiptTime"
+          ],
+          "wasteEliminated": "Real-time dock-to-stock timestamp for Optimize KPI."
+        }
+      },
+      {
+        "id": "c4_bnd_sla_esc",
+        "type": "bnd_escalation_nonint",
+        "x": 1615,
+        "y": 420,
+        "label": "SLA Risk\nEscalate",
+        "meta": {
+          "bpmnType": "Non-Interrupting Escalation Boundary Event (on Vendor Sub-Process)",
+          "camundaId": "Boundary_StockoutEscalation",
+          "lane": "Procurement & Category Team",
+          "implementation": "Escalation Code: esc_stockout_risk | Fired if Vendor PO is delayed on a Class-A fast mover, automatically waking up the Emergency Event Sub-Process!",
+          "inputs": [
+            "skuId",
+            "warehouseId"
+          ],
+          "outputs": [],
+          "wasteEliminated": "Proactively prevents stockout before shelf hits zero."
+        }
+      },
+      {
+        "id": "c4_grn_scan",
+        "type": "user_task",
+        "x": 1735,
+        "y": 475,
+        "w": 145,
+        "h": 72,
+        "label": "Mobile Barcode\nGRN & Expiry Scan",
+        "meta": {
+          "bpmnType": "User Task (Handheld Tasklist)",
+          "camundaId": "Task_BarcodeGRN",
+          "lane": "Warehouse Ops (WH-1 / 2 / 3)",
+          "implementation": "Candidate Group: = 'wh-clerks-' + warehouseId | Scans GS1 barcode: Batch No, Mfg Date, Expiry Date, Temp, Qty.",
+          "inputs": [
+            "poNumber",
+            "expectedQty"
+          ],
+          "outputs": [
+            "receivedQty",
+            "batchNo",
+            "expiryDate",
+            "tempOk"
+          ],
+          "wasteEliminated": "Eliminates manual GRN register entry, transcription errors, and posting lag."
+        }
+      },
+      {
+        "id": "c4_dmn_grn",
+        "type": "dmn_task",
+        "x": 1920,
+        "y": 475,
+        "w": 145,
+        "h": 72,
+        "label": "Validate Qty &\nShelf-Life (DMN)",
+        "meta": {
+          "bpmnType": "Business Rule Task (DMN)",
+          "camundaId": "Task_DMN_GRNCheck",
+          "lane": "Warehouse Ops (WH-1 / 2 / 3)",
+          "implementation": "DMN Decision ID: 'dmn_grn_acceptance' | Checks remainingShelfLifePct >= 75%, qtyVariance <= 2%, coldChain == OK.",
+          "inputs": [
+            "receivedQty",
+            "expectedQty",
+            "expiryDate",
+            "tempOk"
+          ],
+          "outputs": [
+            "grnStatus",
+            "rejectReason"
+          ],
+          "wasteEliminated": "Stops near-expiry or damaged pharma stock from ever entering inventory."
+        }
+      },
+      {
+        "id": "c4_gw_grn",
+        "type": "gw_xor",
+        "x": 2110,
+        "y": 511,
+        "label": "GRN\nPass?",
+        "meta": {
+          "bpmnType": "Exclusive Gateway (XOR)",
+          "camundaId": "Gateway_GRNPass",
+          "lane": "Warehouse Ops (WH-1 / 2 / 3)",
+          "implementation": "= grnStatus == 'ACCEPT' -> FEFO Putaway | = grnStatus == 'REJECT' -> QA Quarantine & Debit Note.",
+          "inputs": [
+            "grnStatus"
+          ],
+          "outputs": [],
+          "wasteEliminated": "Hard quality gate."
+        }
+      },
+      {
+        "id": "c4_qa_quar",
+        "type": "user_task",
+        "x": 2035,
+        "y": 616,
+        "w": 150,
+        "h": 68,
+        "label": "Quarantine Batch &\nRaise Debit Note",
+        "meta": {
+          "bpmnType": "User Task (Camunda Tasklist)",
+          "camundaId": "Task_QAQuarantine",
+          "lane": "Quality Assurance & Compliance",
+          "implementation": "Candidate Group: 'qa-officers' | Isolates failed batch, auto-triggers Vendor Return & Debit Note worker.",
+          "inputs": [
+            "batchNo",
+            "rejectReason",
+            "poNumber"
+          ],
+          "outputs": [
+            "debitNoteId"
+          ],
+          "wasteEliminated": "Prevents bad stock from mixing with saleable inventory."
+        }
+      },
+      {
+        "id": "c4_fefo_put",
+        "type": "service_task",
+        "x": 2170,
+        "y": 162,
+        "w": 150,
+        "h": 72,
+        "label": "Post Digital GRN &\nAssign FEFO Bin",
+        "meta": {
+          "bpmnType": "Service Task",
+          "camundaId": "Task_PostGRN_FEFO",
+          "lane": "ERP / WMS & Zeebe Workers",
+          "implementation": "Zeebe Job Worker \u2014 type: 'mediquick.wms.post-grn-fefo' | Auto-posts stock, computes FEFO bin slot, prints QR tag.",
+          "inputs": [
+            "batchNo",
+            "expiryDate",
+            "receivedQty",
+            "warehouseId"
+          ],
+          "outputs": [
+            "grnId",
+            "assignedBinCode"
+          ],
+          "wasteEliminated": "Replaces 'FIFO by memory' with system-enforced FEFO (First-Expired, First-Out)!"
+        }
+      },
+      {
+        "id": "c4_ig_join",
+        "type": "gw_or",
+        "x": 2245,
+        "y": 310,
+        "label": "Join",
+        "meta": {
+          "bpmnType": "Inclusive Gateway (OR Join)",
+          "camundaId": "Gateway_SourcingJoin",
+          "lane": "ERP / WMS & Zeebe Workers",
+          "implementation": "Synchronizes all active sourcing branches (Transfer and/or Vendor PO).",
+          "inputs": [],
+          "outputs": [],
+          "wasteEliminated": "Clean process convergence."
+        }
+      },
+      {
+        "id": "c4_end_main",
+        "type": "end_none",
+        "x": 2305,
+        "y": 310,
+        "label": "Stock\nLive",
+        "meta": {
+          "bpmnType": "None End Event",
+          "camundaId": "EndEvent_ReplenishDone",
+          "lane": "ERP / WMS & Zeebe Workers",
+          "implementation": "Completes replenishment cycle; updates Optimize KPIs.",
+          "inputs": [],
+          "outputs": [],
+          "wasteEliminated": "Full audit trail."
+        }
+      },
+      {
+        "id": "c4_em_start",
+        "type": "start_message_nonint",
+        "x": 195,
+        "y": 830,
+        "label": "Urgent Order\n/ SLA Esc.",
+        "meta": {
+          "bpmnType": "Non-Interrupting Message Start Event (Event Sub-Process)",
+          "camundaId": "StartEvent_EmergencyOrder",
+          "lane": "Emergency Handler (Event Sub-Process)",
+          "implementation": "Message: msg_urgent_order_exception (Correlation Key: = skuId) OR Escalation Start (esc_stockout_risk). Runs inside the SAME model without killing regular PO!",
+          "inputs": [
+            "skuId",
+            "urgentQty",
+            "destWarehouseId",
+            "customerSlaHrs"
+          ],
+          "outputs": [
+            "emergencyId"
+          ],
+          "wasteEliminated": "Handles urgent hospital/pharmacy orders gracefully inside the governed BPMN model."
+        }
+      },
+      {
+        "id": "c4_em_check",
+        "type": "service_task",
+        "x": 295,
+        "y": 795,
+        "w": 160,
+        "h": 70,
+        "label": "Real-Time Check:\nOther 2 Warehouses",
+        "meta": {
+          "bpmnType": "Service Task",
+          "camundaId": "Task_EmergencyStockCheck",
+          "lane": "Emergency Handler (Event Sub-Process)",
+          "implementation": "Zeebe Job Worker \u2014 type: 'mediquick.wms.emergency-stock-scan'",
+          "inputs": [
+            "skuId",
+            "urgentQty",
+            "destWarehouseId"
+          ],
+          "outputs": [
+            "peerWhAvailable",
+            "peerWhId",
+            "expressCourierHrs",
+            "spotVendorPricePremiumPct"
+          ],
+          "wasteEliminated": "Checks internal network BEFORE paying premium spot-market prices!"
+        }
+      },
+      {
+        "id": "c4_em_dmn",
+        "type": "dmn_task",
+        "x": 500,
+        "y": 795,
+        "w": 165,
+        "h": 70,
+        "label": "Emergency Sourcing\nGuardrails (DMN)",
+        "meta": {
+          "bpmnType": "Business Rule Task (DMN)",
+          "camundaId": "Task_DMN_EmergencyRules",
+          "lane": "Emergency Handler (Event Sub-Process)",
+          "implementation": "DMN Decision ID: 'dmn_emergency_sourcing' | Chooses Express Inter-WH Transfer if peerWhAvailable & expressCourierHrs <= customerSlaHrs; else Pre-negotiated Backup/Spot Vendor with max price-premium cap.",
+          "inputs": [
+            "peerWhAvailable",
+            "expressCourierHrs",
+            "customerSlaHrs",
+            "spotVendorPricePremiumPct"
+          ],
+          "outputs": [
+            "emergencyMode",
+            "maxPremiumCapPct",
+            "fastTrackApprover"
+          ],
+          "wasteEliminated": "Eliminates uncontrolled premium emergency spending."
+        }
+      },
+      {
+        "id": "c4_em_gw",
+        "type": "gw_xor",
+        "x": 725,
+        "y": 830,
+        "label": "Mode?",
+        "meta": {
+          "bpmnType": "Exclusive Gateway (XOR)",
+          "camundaId": "Gateway_EmergencyMode",
+          "lane": "Emergency Handler (Event Sub-Process)",
+          "implementation": "Top Path: Express Inter-WH Courier | Bottom Path: Capped Spot/Backup Vendor Purchase.",
+          "inputs": [
+            "emergencyMode"
+          ],
+          "outputs": [],
+          "wasteEliminated": "Optimal cost-vs-speed routing."
+        }
+      },
+      {
+        "id": "c4_em_wh",
+        "type": "user_task",
+        "x": 835,
+        "y": 755,
+        "w": 180,
+        "h": 62,
+        "label": "Express Inter-WH Pick\n& Same-Day Courier",
+        "meta": {
+          "bpmnType": "User Task (Priority Tasklist)",
+          "camundaId": "Task_ExpressWHDispatch",
+          "lane": "Emergency Handler (Event Sub-Process)",
+          "implementation": "Priority: 100 (Critical) | Timer Boundary: PT1H escalation | Dispatches FEFO stock via express van/courier.",
+          "inputs": [
+            "peerWhId",
+            "skuId",
+            "urgentQty"
+          ],
+          "outputs": [
+            "courierTrackingId"
+          ],
+          "wasteEliminated": "Zero premium vendor markup; fulfills urgent order fast."
+        }
+      },
+      {
+        "id": "c4_em_spot_app",
+        "type": "user_task",
+        "x": 835,
+        "y": 845,
+        "w": 180,
+        "h": 62,
+        "label": "Fast-Track Spot PO\nApproval (30m SLA)",
+        "meta": {
+          "bpmnType": "User Task (Priority Tasklist)",
+          "camundaId": "Task_EmergencyApproval",
+          "lane": "Emergency Handler (Event Sub-Process)",
+          "implementation": "Priority: 100 | Timer Boundary: PT30M auto-escalates to Director | Enforces DMN price-cap guardrail.",
+          "inputs": [
+            "spotVendorPricePremiumPct",
+            "maxPremiumCapPct",
+            "urgentQty"
+          ],
+          "outputs": [
+            "spotApproved"
+          ],
+          "wasteEliminated": "Fast governance without rogue purchasing."
+        }
+      },
+      {
+        "id": "c4_em_spot_po",
+        "type": "service_task",
+        "x": 1075,
+        "y": 845,
+        "w": 175,
+        "h": 62,
+        "label": "Issue Tagged Emergency\nPO (Optimize Cost Flag)",
+        "meta": {
+          "bpmnType": "Service Task",
+          "camundaId": "Task_IssueSpotPO",
+          "lane": "Emergency Handler (Event Sub-Process)",
+          "implementation": "Zeebe Job Worker \u2014 type: 'mediquick.erp.emergency-po' | Sets isEmergencyPO=true & logs premiumSpendINR for Optimize analytics.",
+          "inputs": [
+            "skuId",
+            "urgentQty",
+            "backupVendorId"
+          ],
+          "outputs": [
+            "emergencyPoNo",
+            "premiumSpendINR"
+          ],
+          "wasteEliminated": "Makes hidden emergency premiums 100% visible in Optimize."
+        }
+      },
+      {
+        "id": "c4_em_merge",
+        "type": "gw_xor",
+        "x": 1320,
+        "y": 830,
+        "label": "Merge",
+        "meta": {
+          "bpmnType": "Exclusive Gateway (Merge)",
+          "camundaId": "Gateway_EmergencyMerge",
+          "lane": "Emergency Handler (Event Sub-Process)",
+          "implementation": "Merges Express Transfer and Spot PO paths.",
+          "inputs": [],
+          "outputs": [],
+          "wasteEliminated": "Unified post-emergency reconciliation."
+        }
+      },
+      {
+        "id": "c4_em_adj",
+        "type": "service_task",
+        "x": 1410,
+        "y": 795,
+        "w": 200,
+        "h": 70,
+        "label": "Auto-Adjust Open Regular\nPO Qty (Prevent Overstock)",
+        "meta": {
+          "bpmnType": "Service Task",
+          "camundaId": "Task_AdjustOpenPO",
+          "lane": "Emergency Handler (Event Sub-Process)",
+          "implementation": "Zeebe Job Worker \u2014 type: 'mediquick.erp.reconcile-open-po' | Subtracts urgentQty from regular PO so MediQuick doesn't double-stock and trigger future expiries!",
+          "inputs": [
+            "poNumber",
+            "urgentQty"
+          ],
+          "outputs": [
+            "regularPoAdjusted"
+          ],
+          "wasteEliminated": "Breaks the stockout -> panic buy -> overstock -> expiry write-off vicious cycle!"
+        }
+      },
+      {
+        "id": "c4_em_notify",
+        "type": "service_task",
+        "x": 1670,
+        "y": 795,
+        "w": 185,
+        "h": 70,
+        "label": "Notify Customer Live\nETA & Log Root Cause",
+        "meta": {
+          "bpmnType": "Service Task",
+          "camundaId": "Task_NotifyUrgentETA",
+          "lane": "Emergency Handler (Event Sub-Process)",
+          "implementation": "Zeebe Job Worker \u2014 type: 'mediquick.crm.notify-urgent-eta'",
+          "inputs": [
+            "customerId",
+            "eta",
+            "emergencyMode"
+          ],
+          "outputs": [
+            "customerNotified"
+          ],
+          "wasteEliminated": "Transparent SLA commitment to hospitals/pharmacies."
+        }
+      },
+      {
+        "id": "c4_em_end",
+        "type": "end_none",
+        "x": 1935,
+        "y": 830,
+        "label": "Emergency\nResolved",
+        "meta": {
+          "bpmnType": "None End Event",
+          "camundaId": "EndEvent_EmergencyResolved",
+          "lane": "Emergency Handler (Event Sub-Process)",
+          "implementation": "Ends event sub-process cleanly while main replenishment finishes normally.",
+          "inputs": [],
+          "outputs": [],
+          "wasteEliminated": "Zero disruption to regular pipeline."
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "c4_start",
+        "to": "c4_net_stock",
+        "type": "seq"
+      },
+      {
+        "from": "c4_net_stock",
+        "to": "c4_dmn_src",
+        "type": "seq"
+      },
+      {
+        "from": "c4_dmn_src",
+        "to": "c4_ig_split",
+        "type": "seq"
+      },
+      {
+        "from": "c4_ig_split",
+        "to": "c4_call_sto",
+        "type": "seq",
+        "label": "Transfer / Split",
+        "points": [
+          [
+            635,
+            220
+          ],
+          [
+            635,
+            513
+          ],
+          [
+            715,
+            513
+          ]
+        ]
+      },
+      {
+        "from": "c4_call_sto",
+        "to": "c4_ig_join",
+        "type": "seq",
+        "points": [
+          [
+            900,
+            513
+          ],
+          [
+            935,
+            513
+          ],
+          [
+            935,
+            430
+          ],
+          [
+            2245,
+            430
+          ],
+          [
+            2245,
+            333
+          ]
+        ]
+      },
+      {
+        "from": "c4_ig_split",
+        "to": "c4_po_gw_app",
+        "type": "seq",
+        "label": "Vendor PO / Split"
+      },
+      {
+        "from": "c4_po_gw_app",
+        "to": "c4_po_send",
+        "type": "seq",
+        "label": "Auto (<\u20b92L)"
+      },
+      {
+        "from": "c4_po_gw_app",
+        "to": "c4_po_approve",
+        "type": "seq",
+        "label": "Mgr/Dir",
+        "points": [
+          [
+            1005,
+            220
+          ],
+          [
+            1005,
+            351
+          ],
+          [
+            1065,
+            351
+          ]
+        ]
+      },
+      {
+        "from": "c4_po_approve",
+        "to": "c4_po_send",
+        "type": "seq",
+        "label": "Approved",
+        "points": [
+          [
+            1215,
+            351
+          ],
+          [
+            1230,
+            351
+          ],
+          [
+            1230,
+            197
+          ],
+          [
+            1245,
+            197
+          ]
+        ]
+      },
+      {
+        "from": "c4_po_send",
+        "to": "c4_catch_asn",
+        "type": "seq"
+      },
+      {
+        "from": "c4_catch_asn",
+        "to": "c4_catch_arr",
+        "type": "seq"
+      },
+      {
+        "from": "c4_bnd_asn_tmr",
+        "to": "c4_chase_vend",
+        "type": "seq"
+      },
+      {
+        "from": "c4_chase_vend",
+        "to": "c4_catch_arr",
+        "type": "seq",
+        "points": [
+          [
+            1525,
+            351
+          ],
+          [
+            1595,
+            351
+          ],
+          [
+            1595,
+            215
+          ]
+        ]
+      },
+      {
+        "from": "c4_catch_arr",
+        "to": "c4_grn_scan",
+        "type": "seq",
+        "points": [
+          [
+            1613,
+            197
+          ],
+          [
+            1705,
+            197
+          ],
+          [
+            1705,
+            511
+          ],
+          [
+            1735,
+            511
+          ]
+        ]
+      },
+      {
+        "from": "c4_grn_scan",
+        "to": "c4_dmn_grn",
+        "type": "seq"
+      },
+      {
+        "from": "c4_dmn_grn",
+        "to": "c4_gw_grn",
+        "type": "seq"
+      },
+      {
+        "from": "c4_gw_grn",
+        "to": "c4_qa_quar",
+        "type": "seq",
+        "label": "Fail",
+        "points": [
+          [
+            2110,
+            534
+          ],
+          [
+            2110,
+            616
+          ]
+        ]
+      },
+      {
+        "from": "c4_gw_grn",
+        "to": "c4_fefo_put",
+        "type": "seq",
+        "label": "Pass",
+        "points": [
+          [
+            2110,
+            488
+          ],
+          [
+            2110,
+            198
+          ],
+          [
+            2170,
+            198
+          ]
+        ]
+      },
+      {
+        "from": "c4_fefo_put",
+        "to": "c4_ig_join",
+        "type": "seq",
+        "points": [
+          [
+            2245,
+            234
+          ],
+          [
+            2245,
+            287
+          ]
+        ]
+      },
+      {
+        "from": "c4_ig_join",
+        "to": "c4_end_main",
+        "type": "seq"
+      },
+      {
+        "from": "c4_bnd_sla_esc",
+        "to": "sub_emergency",
+        "type": "msg",
+        "label": "Triggers Escalation (esc_stockout_risk)",
+        "points": [
+          [
+            1615,
+            436
+          ],
+          [
+            1615,
+            724
+          ]
+        ]
+      },
+      {
+        "from": "c4_em_start",
+        "to": "c4_em_check",
+        "type": "seq"
+      },
+      {
+        "from": "c4_em_check",
+        "to": "c4_em_dmn",
+        "type": "seq"
+      },
+      {
+        "from": "c4_em_dmn",
+        "to": "c4_em_gw",
+        "type": "seq"
+      },
+      {
+        "from": "c4_em_gw",
+        "to": "c4_em_wh",
+        "type": "seq",
+        "label": "Peer WH Stock",
+        "points": [
+          [
+            725,
+            807
+          ],
+          [
+            725,
+            786
+          ],
+          [
+            835,
+            786
+          ]
+        ]
+      },
+      {
+        "from": "c4_em_gw",
+        "to": "c4_em_spot_app",
+        "type": "seq",
+        "label": "All 3 WH Out",
+        "points": [
+          [
+            725,
+            853
+          ],
+          [
+            725,
+            876
+          ],
+          [
+            835,
+            876
+          ]
+        ]
+      },
+      {
+        "from": "c4_em_spot_app",
+        "to": "c4_em_spot_po",
+        "type": "seq"
+      },
+      {
+        "from": "c4_em_wh",
+        "to": "c4_em_merge",
+        "type": "seq",
+        "points": [
+          [
+            1015,
+            786
+          ],
+          [
+            1320,
+            786
+          ],
+          [
+            1320,
+            807
+          ]
+        ]
+      },
+      {
+        "from": "c4_em_spot_po",
+        "to": "c4_em_merge",
+        "type": "seq",
+        "points": [
+          [
+            1250,
+            876
+          ],
+          [
+            1320,
+            876
+          ],
+          [
+            1320,
+            853
+          ]
+        ]
+      },
+      {
+        "from": "c4_em_merge",
+        "to": "c4_em_adj",
+        "type": "seq"
+      },
+      {
+        "from": "c4_em_adj",
+        "to": "c4_em_notify",
+        "type": "seq"
+      },
+      {
+        "from": "c4_em_notify",
+        "to": "c4_em_end",
+        "type": "seq"
+      },
+      {
+        "from": "c4_po_send",
+        "to": "p_vend",
+        "type": "msg",
+        "label": "EDI PO",
+        "points": [
+          [
+            1320,
+            162
+          ],
+          [
+            1320,
+            88
+          ]
+        ]
+      },
+      {
+        "from": "p_vend",
+        "to": "c4_catch_asn",
+        "type": "msg",
+        "label": "ASN / Batch Info",
+        "points": [
+          [
+            1450,
+            88
+          ],
+          [
+            1450,
+            179
+          ]
+        ]
+      },
+      {
+        "from": "p_vend",
+        "to": "c4_catch_arr",
+        "type": "msg",
+        "label": "Delivery",
+        "points": [
+          [
+            1595,
+            88
+          ],
+          [
+            1595,
+            179
+          ]
+        ]
+      },
+      {
+        "from": "p_hosp",
+        "to": "c4_em_start",
+        "type": "msg",
+        "label": "Urgent Hospital Order (msg_urgent_order)",
+        "points": [
+          [
+            195,
+            975
+          ],
+          [
+            195,
+            848
+          ]
+        ]
+      },
+      {
+        "from": "c4_em_notify",
+        "to": "p_hosp",
+        "type": "msg",
+        "label": "Confirmed Express ETA",
+        "points": [
+          [
+            1762,
+            865
+          ],
+          [
+            1762,
+            975
+          ]
+        ]
+      }
+    ]
+  },
+  "case4b": {
+    "id": "case4b",
+    "title": "Case 4B: MediQuick Distributors \u2014 Proactive Expiry Control & Perpetual Cycle Counting",
+    "subtitle": "Daily Multi-Instance Expiry Risk Sweeper (180/90/30-Day Buckets), Automated FEFO Rebalancing, Liquidation/Returns & ABC Perpetual Cycle Counts",
+    "width": 2050,
+    "height": 840,
+    "pools": [
+      {
+        "id": "p_exp",
+        "label": "Proactive Expiry Management (mediquick_expiry_monitor)",
+        "x": 20,
+        "y": 20,
+        "w": 2000,
+        "h": 455,
+        "blackbox": false,
+        "lanes": [
+          {
+            "id": "l_exp_auto",
+            "label": "Zeebe Expiry\nScanner / DMN",
+            "y": 20,
+            "h": 150,
+            "bg": "#f8fafc"
+          },
+          {
+            "id": "l_exp_cat",
+            "label": "Category & Sales\n(Liquidation)",
+            "y": 170,
+            "h": 145,
+            "bg": "#fffbeb"
+          },
+          {
+            "id": "l_exp_qa",
+            "label": "Warehouse &\nQA Compliance",
+            "y": 315,
+            "h": 160,
+            "bg": "#fef2f2"
+          }
+        ]
+      },
+      {
+        "id": "p_cyc",
+        "label": "Perpetual ABC Cycle Counting (mediquick_cycle_count)",
+        "x": 20,
+        "y": 505,
+        "w": 2000,
+        "h": 310,
+        "blackbox": false,
+        "lanes": [
+          {
+            "id": "l_cyc_auto",
+            "label": "WMS Scheduler\n& Reconciliation",
+            "y": 505,
+            "h": 145,
+            "bg": "#f0f9ff"
+          },
+          {
+            "id": "l_cyc_wh",
+            "label": "Warehouse Ops\n& QA Sign-off",
+            "y": 650,
+            "h": 165,
+            "bg": "#f0fdf4"
+          }
+        ]
+      }
+    ],
+    "containers": [
+      {
+        "id": "sub_mi_exp",
+        "type": "subprocess_mi",
+        "label": "Parallel Multi-Instance Sub-Process (|||): For Each At-Risk Batch (<= 180 Days to Expiry)",
+        "x": 450,
+        "y": 32,
+        "w": 1450,
+        "h": 430,
+        "dashed": false,
+        "meta": {
+          "bpmnType": "Parallel Multi-Instance Sub-Process (|||)",
+          "camundaId": "SubProcess_AtRiskBatchLoop",
+          "lane": "Cross-Lane Expiry Loop",
+          "implementation": "Input Collection: = atRiskBatches | Input Element: 'batch' | Processes every near-expiry batch concurrently across WH-1, WH-2, WH-3.",
+          "inputs": [
+            "atRiskBatches"
+          ],
+          "outputs": [
+            "batchResolutions"
+          ],
+          "wasteEliminated": "Eliminates manual expiry registers and cuts 6% expiry write-offs to <1.5%."
+        }
+      }
+    ],
+    "nodes": [
+      {
+        "id": "e_start",
+        "type": "start_timer",
+        "x": 140,
+        "y": 95,
+        "label": "Daily 6AM\n(R/P1D)",
+        "meta": {
+          "bpmnType": "Timer Start Event (Cycle)",
+          "camundaId": "StartEvent_DailyExpiryScan",
+          "lane": "Zeebe Expiry Scanner / DMN",
+          "implementation": "Timer Cycle: 0 0 6 * * ? (Daily at 06:00 AM IST)",
+          "inputs": [],
+          "outputs": [],
+          "wasteEliminated": "Replaces periodic manual register checks."
+        }
+      },
+      {
+        "id": "e_scan",
+        "type": "service_task",
+        "x": 235,
+        "y": 60,
+        "w": 175,
+        "h": 70,
+        "label": "Scan All 3 WH Batches\n(180 / 90 / 30d Buckets)",
+        "meta": {
+          "bpmnType": "Service Task",
+          "camundaId": "Task_ScanExpiryBuckets",
+          "lane": "Zeebe Expiry Scanner / DMN",
+          "implementation": "Zeebe Job Worker \u2014 type: 'mediquick.wms.expiry-scan'",
+          "inputs": [
+            "warehouses = ['WH1','WH2','WH3']"
+          ],
+          "outputs": [
+            "atRiskBatches"
+          ],
+          "wasteEliminated": "100% real-time visibility into expiry risk across all 3 warehouses."
+        }
+      },
+      {
+        "id": "e_dmn",
+        "type": "dmn_task",
+        "x": 495,
+        "y": 60,
+        "w": 165,
+        "h": 70,
+        "label": "Classify Action by\nDays & Velocity (DMN)",
+        "meta": {
+          "bpmnType": "Business Rule Task (DMN)",
+          "camundaId": "Task_DMN_ExpiryAction",
+          "lane": "Zeebe Expiry Scanner / DMN",
+          "implementation": "DMN Decision ID: 'dmn_expiry_disposition' | Inputs: daysToExpiry, otherWHVelocity, vendorReturnable, batchValue.",
+          "inputs": [
+            "batch.daysToExpiry",
+            "batch.otherWHVelocity",
+            "batch.vendorReturnable"
+          ],
+          "outputs": [
+            "expiryAction",
+            "discountPct",
+            "targetWH"
+          ],
+          "wasteEliminated": "Systematic early intervention at 180d & 90d instead of discovering expired stock on shelf."
+        }
+      },
+      {
+        "id": "e_gw",
+        "type": "gw_xor",
+        "x": 725,
+        "y": 95,
+        "label": "Action?",
+        "meta": {
+          "bpmnType": "Exclusive Gateway (XOR)",
+          "camundaId": "Gateway_ExpiryAction",
+          "lane": "Zeebe Expiry Scanner / DMN",
+          "implementation": "Routes to: REBALANCE_WH (90-180d) | PROMO_DISCOUNT (60-120d) | VENDOR_RETURN (45-90d) | QUARANTINE_DISPOSE (<30d / Expired).",
+          "inputs": [
+            "expiryAction"
+          ],
+          "outputs": [],
+          "wasteEliminated": "Right disposition at right time."
+        }
+      },
+      {
+        "id": "e_rebal",
+        "type": "call_activity",
+        "x": 850,
+        "y": 60,
+        "w": 200,
+        "h": 70,
+        "label": "Call: Inter-WH Transfer\nto High-Velocity WH",
+        "meta": {
+          "bpmnType": "Call Activity",
+          "camundaId": "CallActivity_ExpiryRebalance",
+          "lane": "Zeebe Expiry Scanner / DMN",
+          "implementation": "Called Process: 'mediquick_inter_wh_transfer' | Moves slow-moving stock at WH-A to WH-B where it sells fast!",
+          "inputs": [
+            "batch",
+            "targetWH"
+          ],
+          "outputs": [
+            "rebalanced"
+          ],
+          "wasteEliminated": "Converts potential write-offs into full-margin sales."
+        }
+      },
+      {
+        "id": "e_promo_app",
+        "type": "user_task",
+        "x": 850,
+        "y": 205,
+        "w": 185,
+        "h": 68,
+        "label": "Approve Clearance\nDiscount (B2B Portal)",
+        "meta": {
+          "bpmnType": "User Task (Camunda Tasklist)",
+          "camundaId": "Task_ApproveClearance",
+          "lane": "Category & Sales",
+          "implementation": "Candidate Group: 'category-managers' | Approves targeted discount (e.g., 10\u201325%) to high-volume pharmacies.",
+          "inputs": [
+            "batch",
+            "discountPct"
+          ],
+          "outputs": [
+            "promoApproved",
+            "finalDiscount"
+          ],
+          "wasteEliminated": "Recovers 75\u201390% of stock value before expiry."
+        }
+      },
+      {
+        "id": "e_promo_push",
+        "type": "service_task",
+        "x": 1105,
+        "y": 205,
+        "w": 195,
+        "h": 68,
+        "label": "Push Promo Offer &\nNotify Key Pharmacies",
+        "meta": {
+          "bpmnType": "Service Task",
+          "camundaId": "Task_PushClearancePromo",
+          "lane": "Category & Sales",
+          "implementation": "Zeebe Job Worker \u2014 type: 'mediquick.sales.push-clearance'",
+          "inputs": [
+            "batch",
+            "finalDiscount"
+          ],
+          "outputs": [
+            "promoLive"
+          ],
+          "wasteEliminated": "Fast automated liquidation."
+        }
+      },
+      {
+        "id": "e_rma",
+        "type": "service_task",
+        "x": 1355,
+        "y": 205,
+        "w": 195,
+        "h": 68,
+        "label": "Initiate Vendor RMA &\nTrack Credit Note",
+        "meta": {
+          "bpmnType": "Service Task",
+          "camundaId": "Task_VendorRMA",
+          "lane": "Category & Sales",
+          "implementation": "Zeebe Job Worker \u2014 type: 'mediquick.erp.initiate-rma' (for vendors with return-before-expiry agreements)",
+          "inputs": [
+            "batch",
+            "vendorId"
+          ],
+          "outputs": [
+            "rmaNumber",
+            "creditNoteId"
+          ],
+          "wasteEliminated": "Recovers supplier credit before return window closes."
+        }
+      },
+      {
+        "id": "e_lock",
+        "type": "service_task",
+        "x": 850,
+        "y": 352,
+        "w": 190,
+        "h": 68,
+        "label": "Hard-Lock Batch in WMS\n(Block Picking/Sales)",
+        "meta": {
+          "bpmnType": "Service Task",
+          "camundaId": "Task_HardLockBatch",
+          "lane": "Warehouse & QA Compliance",
+          "implementation": "Zeebe Job Worker \u2014 type: 'mediquick.wms.lock-expired-batch' | Physically prevents expired medicine dispatch.",
+          "inputs": [
+            "batch.batchNo"
+          ],
+          "outputs": [
+            "wmsLocked"
+          ],
+          "wasteEliminated": "100% pharma regulatory & patient-safety compliance."
+        }
+      },
+      {
+        "id": "e_qa_disp",
+        "type": "user_task",
+        "x": 1105,
+        "y": 352,
+        "w": 195,
+        "h": 68,
+        "label": "QA Regulatory Disposal\n& Write-Off Sign-Off",
+        "meta": {
+          "bpmnType": "User Task (Camunda Tasklist)",
+          "camundaId": "Task_QADisposal",
+          "lane": "Warehouse & QA Compliance",
+          "implementation": "Candidate Group: 'qa-compliance' | Logs regulatory destruction certificate & posts audited write-off.",
+          "inputs": [
+            "batch"
+          ],
+          "outputs": [
+            "destructionCertId",
+            "writeoffValueINR"
+          ],
+          "wasteEliminated": "Auditable pharma waste governance."
+        }
+      },
+      {
+        "id": "e_merge",
+        "type": "gw_xor",
+        "x": 1735,
+        "y": 95,
+        "label": "Done",
+        "meta": {
+          "bpmnType": "Exclusive Gateway (Merge)",
+          "camundaId": "Gateway_ExpiryMerge",
+          "lane": "Zeebe Expiry Scanner / DMN",
+          "implementation": "Merges all disposition outcomes inside multi-instance loop.",
+          "inputs": [],
+          "outputs": [],
+          "wasteEliminated": "Structured closure."
+        }
+      },
+      {
+        "id": "e_end",
+        "type": "end_none",
+        "x": 1950,
+        "y": 95,
+        "label": "Sweep\nComplete",
+        "meta": {
+          "bpmnType": "None End Event",
+          "camundaId": "EndEvent_ExpirySweep",
+          "lane": "Zeebe Expiry Scanner / DMN",
+          "implementation": "Updates Optimize Expiry Risk & Write-Off Dashboard.",
+          "inputs": [],
+          "outputs": [],
+          "wasteEliminated": "Daily executive visibility."
+        }
+      },
+      {
+        "id": "cc_start",
+        "type": "start_timer",
+        "x": 140,
+        "y": 575,
+        "label": "ABC Cycle\nSchedule",
+        "meta": {
+          "bpmnType": "Timer Start Event (Cycle)",
+          "camundaId": "StartEvent_CycleCount",
+          "lane": "WMS Scheduler & Reconciliation",
+          "implementation": "Class A: Weekly (R/P7D) | Class B: Monthly (R/P30D) | Class C: Quarterly (R/P90D).",
+          "inputs": [],
+          "outputs": [],
+          "wasteEliminated": "Replaces inaccurate annual-only physical stock counts!"
+        }
+      },
+      {
+        "id": "cc_gen",
+        "type": "service_task",
+        "x": 240,
+        "y": 540,
+        "w": 180,
+        "h": 70,
+        "label": "Generate Blind Bin\nCount List (ABC)",
+        "meta": {
+          "bpmnType": "Service Task",
+          "camundaId": "Task_GenBlindCount",
+          "lane": "WMS Scheduler & Reconciliation",
+          "implementation": "Zeebe Job Worker \u2014 type: 'mediquick.wms.generate-blind-count' (hides book qty so clerks actually count!)",
+          "inputs": [
+            "abcCycleClass",
+            "warehouseId"
+          ],
+          "outputs": [
+            "countSheetId",
+            "binList"
+          ],
+          "wasteEliminated": "Prevents rubber-stamping book numbers."
+        }
+      },
+      {
+        "id": "cc_count",
+        "type": "user_task",
+        "x": 490,
+        "y": 690,
+        "w": 190,
+        "h": 72,
+        "label": "Execute Mobile Barcode\nPhysical Count",
+        "meta": {
+          "bpmnType": "User Task (Handheld Tasklist)",
+          "camundaId": "Task_PerformCycleCount",
+          "lane": "Warehouse Ops & QA Sign-off",
+          "implementation": "Candidate Group: 'wh-counters' | Scans bins, batches, and physical quantities.",
+          "inputs": [
+            "countSheetId",
+            "binList"
+          ],
+          "outputs": [
+            "physicalCounts"
+          ],
+          "wasteEliminated": "Fast, error-free digital capture."
+        }
+      },
+      {
+        "id": "cc_recon",
+        "type": "service_task",
+        "x": 755,
+        "y": 540,
+        "w": 185,
+        "h": 70,
+        "label": "Calculate Variance\n(Book vs Physical)",
+        "meta": {
+          "bpmnType": "Service Task",
+          "camundaId": "Task_CalcVariance",
+          "lane": "WMS Scheduler & Reconciliation",
+          "implementation": "Zeebe Job Worker \u2014 type: 'mediquick.wms.reconcile-count'",
+          "inputs": [
+            "countSheetId",
+            "physicalCounts"
+          ],
+          "outputs": [
+            "variancePct",
+            "varianceValueINR",
+            "ropBreachedSkus"
+          ],
+          "wasteEliminated": "Real-time inventory accuracy MIS."
+        }
+      },
+      {
+        "id": "cc_gw",
+        "type": "gw_xor",
+        "x": 1015,
+        "y": 575,
+        "label": "Var > 1%\nor >\u20b910k?",
+        "meta": {
+          "bpmnType": "Exclusive Gateway (XOR)",
+          "camundaId": "Gateway_VarianceCheck",
+          "lane": "WMS Scheduler & Reconciliation",
+          "implementation": "= variancePct > 1.0 or varianceValueINR > 10000 -> QA Investigation | else -> Auto-Adjust.",
+          "inputs": [
+            "variancePct",
+            "varianceValueINR"
+          ],
+          "outputs": [],
+          "wasteEliminated": "Exception-based governance."
+        }
+      },
+      {
+        "id": "cc_invest",
+        "type": "user_task",
+        "x": 1120,
+        "y": 690,
+        "w": 195,
+        "h": 72,
+        "label": "Recount, Investigate\n& Approve Adjustment",
+        "meta": {
+          "bpmnType": "User Task (Camunda Tasklist)",
+          "camundaId": "Task_InvestigateVariance",
+          "lane": "Warehouse Ops & QA Sign-off",
+          "implementation": "Candidate Group: 'wh-managers-qa' | Identifies shrinkage, mis-picks, or unrecorded damage.",
+          "inputs": [
+            "variancePct",
+            "varianceValueINR"
+          ],
+          "outputs": [
+            "adjustmentApproved",
+            "rootCauseCode"
+          ],
+          "wasteEliminated": "Fixes root causes of phantom stock (which causes hidden stockouts!)."
+        }
+      },
+      {
+        "id": "cc_adj",
+        "type": "service_task",
+        "x": 1390,
+        "y": 540,
+        "w": 205,
+        "h": 70,
+        "label": "Post ERP Stock Adjust &\nFire ROP Breach if Low",
+        "meta": {
+          "bpmnType": "Service Task",
+          "camundaId": "Task_PostStockAdjust",
+          "lane": "WMS Scheduler & Reconciliation",
+          "implementation": "Zeebe Job Worker \u2014 type: 'mediquick.erp.adjust-stock' | If adjusted stock <= ROP, publishes msg_wms_rop_breach to trigger Process 4A!",
+          "inputs": [
+            "physicalCounts",
+            "ropBreachedSkus"
+          ],
+          "outputs": [
+            "erpUpdated",
+            "ropEventsFired"
+          ],
+          "wasteEliminated": "Closes the loop between inventory accuracy and automated replenishment."
+        }
+      },
+      {
+        "id": "cc_end",
+        "type": "end_none",
+        "x": 1685,
+        "y": 575,
+        "label": "Accuracy\nUpdated",
+        "meta": {
+          "bpmnType": "None End Event",
+          "camundaId": "EndEvent_CycleCountDone",
+          "lane": "WMS Scheduler & Reconciliation",
+          "implementation": "Publishes Inventory Record Accuracy (IRA %) to Camunda Optimize.",
+          "inputs": [],
+          "outputs": [],
+          "wasteEliminated": "Continuous MIS visibility."
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "e_start",
+        "to": "e_scan",
+        "type": "seq"
+      },
+      {
+        "from": "e_scan",
+        "to": "e_dmn",
+        "type": "seq"
+      },
+      {
+        "from": "e_dmn",
+        "to": "e_gw",
+        "type": "seq"
+      },
+      {
+        "from": "e_gw",
+        "to": "e_rebal",
+        "type": "seq",
+        "label": "90-180d & Peer Demand"
+      },
+      {
+        "from": "e_gw",
+        "to": "e_promo_app",
+        "type": "seq",
+        "label": "60-120d Slow",
+        "points": [
+          [
+            725,
+            118
+          ],
+          [
+            725,
+            239
+          ],
+          [
+            850,
+            239
+          ]
+        ]
+      },
+      {
+        "from": "e_gw",
+        "to": "e_rma",
+        "type": "seq",
+        "label": "Returnable",
+        "points": [
+          [
+            748,
+            95
+          ],
+          [
+            780,
+            95
+          ],
+          [
+            780,
+            155
+          ],
+          [
+            1452,
+            155
+          ],
+          [
+            1452,
+            205
+          ]
+        ]
+      },
+      {
+        "from": "e_gw",
+        "to": "e_lock",
+        "type": "seq",
+        "label": "<30d / Expired",
+        "points": [
+          [
+            725,
+            118
+          ],
+          [
+            725,
+            386
+          ],
+          [
+            850,
+            386
+          ]
+        ]
+      },
+      {
+        "from": "e_promo_app",
+        "to": "e_promo_push",
+        "type": "seq"
+      },
+      {
+        "from": "e_lock",
+        "to": "e_qa_disp",
+        "type": "seq"
+      },
+      {
+        "from": "e_rebal",
+        "to": "e_merge",
+        "type": "seq"
+      },
+      {
+        "from": "e_promo_push",
+        "to": "e_merge",
+        "type": "seq",
+        "points": [
+          [
+            1300,
+            239
+          ],
+          [
+            1325,
+            239
+          ],
+          [
+            1325,
+            130
+          ],
+          [
+            1735,
+            130
+          ],
+          [
+            1735,
+            118
+          ]
+        ]
+      },
+      {
+        "from": "e_rma",
+        "to": "e_merge",
+        "type": "seq",
+        "points": [
+          [
+            1550,
+            239
+          ],
+          [
+            1735,
+            239
+          ],
+          [
+            1735,
+            118
+          ]
+        ]
+      },
+      {
+        "from": "e_qa_disp",
+        "to": "e_merge",
+        "type": "seq",
+        "points": [
+          [
+            1300,
+            386
+          ],
+          [
+            1735,
+            386
+          ],
+          [
+            1735,
+            118
+          ]
+        ]
+      },
+      {
+        "from": "e_merge",
+        "to": "e_end",
+        "type": "seq"
+      },
+      {
+        "from": "cc_start",
+        "to": "cc_gen",
+        "type": "seq"
+      },
+      {
+        "from": "cc_gen",
+        "to": "cc_count",
+        "type": "seq",
+        "points": [
+          [
+            420,
+            575
+          ],
+          [
+            455,
+            575
+          ],
+          [
+            455,
+            726
+          ],
+          [
+            490,
+            726
+          ]
+        ]
+      },
+      {
+        "from": "cc_count",
+        "to": "cc_recon",
+        "type": "seq",
+        "points": [
+          [
+            680,
+            726
+          ],
+          [
+            715,
+            726
+          ],
+          [
+            715,
+            575
+          ],
+          [
+            755,
+            575
+          ]
+        ]
+      },
+      {
+        "from": "cc_recon",
+        "to": "cc_gw",
+        "type": "seq"
+      },
+      {
+        "from": "cc_gw",
+        "to": "cc_adj",
+        "type": "seq",
+        "label": "No (Within Tol.)"
+      },
+      {
+        "from": "cc_gw",
+        "to": "cc_invest",
+        "type": "seq",
+        "label": "Yes",
+        "points": [
+          [
+            1015,
+            598
+          ],
+          [
+            1015,
+            726
+          ],
+          [
+            1120,
+            726
+          ]
+        ]
+      },
+      {
+        "from": "cc_invest",
+        "to": "cc_adj",
+        "type": "seq",
+        "points": [
+          [
+            1315,
+            726
+          ],
+          [
+            1355,
+            726
+          ],
+          [
+            1355,
+            575
+          ],
+          [
+            1390,
+            575
+          ]
+        ]
+      },
+      {
+        "from": "cc_adj",
+        "to": "cc_end",
+        "type": "seq"
+      }
+    ]
+  }
+};
+
+let currentTab = 'case3';
+let currentFilter = 'all';
+let selectedId = null;
+let pan = { x: 20, y: 58, scale: 0.72 };
+let isDragging = false;
+let dragStart = { x: 0, y: 0 };
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab-btn').forEach((b, i) => {
+    const map = ['case3', 'case4a', 'case4b', 'ref'];
+    b.classList.toggle('active', map[i] === tab);
+  });
+  if (tab === 'ref') {
+    document.getElementById('diagram-workspace').style.display = 'none';
+    document.getElementById('diagram-toolbar').style.display = 'none';
+    document.getElementById('ref-panel').style.display = 'block';
+  } else {
+    document.getElementById('diagram-workspace').style.display = 'flex';
+    document.getElementById('diagram-toolbar').style.display = 'flex';
+    document.getElementById('ref-panel').style.display = 'none';
+    selectedId = null;
+    currentFilter = 'all';
+    updateFilterPills();
+    renderDiagram(DIAGRAMS[tab]);
+    fitDiagram();
+    showIndex();
+  }
+}
+
+function getNodeCenter(n) {
+  if (n.w) return { x: n.x + n.w / 2, y: n.y + n.h / 2 };
+  return { x: n.x, y: n.y };
+}
+
+function getNodeBox(n) {
+  if (n.w) return { x1: n.x, y1: n.y, x2: n.x + n.w, y2: n.y + n.h, cx: n.x + n.w / 2, cy: n.y + n.h / 2 };
+  const r = n.type.startsWith('gw_') ? 23 : (n.type.startsWith('bnd_') ? 16 : 18);
+  return { x1: n.x - r, y1: n.y - r, x2: n.x + r, y2: n.y + r, cx: n.x, cy: n.y };
+}
+
+function getCategory(type) {
+  if (type === 'service_task') return 'service';
+  if (type === 'user_task') return 'user';
+  if (type === 'dmn_task') return 'dmn';
+  if (type === 'call_activity') return 'call';
+  if (type.startsWith('gw_')) return 'gw';
+  if (type.startsWith('start_') || type.startsWith('int_') || type.startsWith('end_') || type.startsWith('bnd_')) return 'event';
+  return 'sub';
+}
+
+function renderMultiline(text, x, y, fontSize=11.5, fill="#0f172a", weight="600", anchor="middle") {
+  if (!text) return '';
+  const lines = text.split('\n');
+  const lineH = fontSize * 1.25;
+  const startY = y - ((lines.length - 1) * lineH) / 2;
+  return lines.map((ln, idx) =>
+    `<text x="${x}" y="${startY + idx * lineH}" font-size="${fontSize}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}" dominant-baseline="central">${escapeHtml(ln)}</text>`
+  ).join('');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function renderTaskIcon(type, x, y) {
+  if (type === 'service_task') {
+    return `<g transform="translate(${x+7},${y+6}) scale(0.75)" stroke="#2563eb" fill="none" stroke-width="1.8">
+      <circle cx="9" cy="9" r="3.2"/><path d="M9 1.5v2M9 14.5v2M1.5 9h2M14.5 9h2M3.7 3.7l1.4 1.4M12.9 12.9l1.4 1.4M14.3 3.7l-1.4 1.4M5.1 12.9l-1.4 1.4"/>
+    </g>`;
+  }
+  if (type === 'user_task') {
+    return `<g transform="translate(${x+7},${y+6}) scale(0.75)" stroke="#0d9488" fill="none" stroke-width="1.8">
+      <circle cx="9" cy="5.5" r="3.2"/><path d="M3 16c0-3.2 2.7-5.5 6-5.5s6 2.3 6 5.5"/>
+    </g>`;
+  }
+  if (type === 'dmn_task') {
+    return `<g transform="translate(${x+7},${y+7}) scale(0.72)" stroke="#7c3aed" fill="none" stroke-width="1.7">
+      <rect x="1" y="1" width="16" height="14" rx="1.5"/><line x1="1" y1="5.5" x2="17" y2="5.5"/><line x1="1" y1="10.2" x2="17" y2="10.2"/><line x1="6.5" y1="5.5" x2="6.5" y2="15"/>
+    </g>`;
+  }
+  return '';
+}
+
+function renderEventIcon(type, cx, cy) {
+  if (type.includes('message')) {
+    return `<g transform="translate(${cx-8},${cy-5.5})" stroke="#1e293b" fill="none" stroke-width="1.5">
+      <rect x="0" y="0" width="16" height="11" rx="1"/><polyline points="0,0 8,6.5 16,0"/>
+    </g>`;
+  }
+  if (type.includes('timer')) {
+    return `<g transform="translate(${cx},${cy})" stroke="#1e293b" fill="none" stroke-width="1.5">
+      <circle cx="0" cy="0" r="8"/><polyline points="0,-5 0,0 4,2"/>
+    </g>`;
+  }
+  if (type.includes('error')) {
+    return `<polygon points="${cx-5},${cy+5} ${cx-1},${cy-6} ${cx+1},${cy+1} ${cx+5},${cy-5} ${cx+1},${cy+6} ${cx-1},${cy-1}" fill="#dc2626" stroke="#dc2626" stroke-width="0.6"/>`;
+  }
+  if (type.includes('escalation')) {
+    return `<polygon points="${cx},${cy-7} ${cx+6},${cy+6} ${cx},${cy+2} ${cx-6},${cy+6}" fill="none" stroke="#d97706" stroke-width="1.7"/>`;
+  }
+  return '';
+}
+
+function renderDiagram(diag) {
+  document.getElementById('banner-title').textContent = diag.title;
+  document.getElementById('banner-sub').textContent = diag.subtitle;
+
+  const nodeMap = {};
+  diag.nodes.forEach(n => nodeMap[n.id] = n);
+  diag.containers.forEach(c => nodeMap[c.id] = c);
+  diag.pools.forEach(p => nodeMap[p.id] = p);
+
+  let svg = `<svg id="bpmn-svg" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arrow-seq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+      </marker>
+      <marker id="arrow-msg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M 0 1 L 9 5 L 0 9 z" fill="#ffffff" stroke="#4f46e5" stroke-width="1.4"/>
+      </marker>
+      <marker id="circle-msg" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="6" markerHeight="6">
+        <circle cx="4" cy="4" r="3" fill="#ffffff" stroke="#4f46e5" stroke-width="1.5"/>
+      </marker>
+    </defs>
+    <g id="viewport" transform="translate(${pan.x},${pan.y}) scale(${pan.scale})">`;
+
+  // 1. Pools & Swimlanes
+  diag.pools.forEach(p => {
+    if (p.blackbox) {
+      svg += `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="4" fill="${p.color}" stroke="#64748b" stroke-width="1.6"/>`;
+      svg += `<text x="${p.x + p.w/2}" y="${p.y + p.h/2}" font-size="13.5" font-weight="700" fill="#334155" text-anchor="middle" dominant-baseline="central">${escapeHtml(p.label)}</text>`;
+    } else {
+      // Pool outer container
+      svg += `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="#ffffff" stroke="#475569" stroke-width="1.8"/>`;
+      // Pool vertical header (width 32)
+      svg += `<rect x="${p.x}" y="${p.y}" width="32" height="${p.h}" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>`;
+      svg += `<text x="${p.x + 16}" y="${p.y + p.h/2}" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 ${p.x+16} ${p.y+p.h/2})">${escapeHtml(p.label)}</text>`;
+      // Lanes
+      p.lanes.forEach(l => {
+        svg += `<rect x="${p.x + 32}" y="${l.y}" width="${p.w - 32}" height="${l.h}" fill="${l.bg}" stroke="#cbd5e1" stroke-width="1.2"/>`;
+        svg += `<rect x="${p.x + 32}" y="${l.y}" width="66" height="${l.h}" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.2"/>`;
+        svg += renderMultiline(l.label, p.x + 65, l.y + l.h/2, 10.5, "#334155", "700");
+      });
+    }
+  });
+
+  // 2. Sub-Process Containers
+  diag.containers.forEach(c => {
+    const strokeCol = c.dashed ? '#e11d48' : '#3b82f6';
+    const fillCol = c.dashed ? 'rgba(255,241,242,0.55)' : 'rgba(239,246,255,0.45)';
+    const dash = c.dashed ? 'stroke-dasharray="7,5"' : '';
+    svg += `<g class="bpmn-container" onclick="selectElement('${c.id}')">
+      <rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="10" fill="${fillCol}" stroke="${strokeCol}" stroke-width="2" ${dash}/>
+      <text x="${c.x + 12}" y="${c.y + 16}" font-size="11.5" font-weight="700" fill="${strokeCol}">${escapeHtml(c.label)}</text>`;
+    if (c.type === 'subprocess_mi') {
+      const mx = c.x + c.w/2, my = c.y + c.h - 14;
+      svg += `<g stroke="${strokeCol}" stroke-width="2"><line x1="${mx-5}" y1="${my}" x2="${mx-5}" y2="${my+10}"/><line x1="${mx}" y1="${my}" x2="${mx}" y2="${my+10}"/><line x1="${mx+5}" y1="${my}" x2="${mx+5}" y2="${my+10}"/></g>`;
+    }
+    svg += `</g>`;
+  });
+
+  // 3. Edges (Sequence & Message Flows)
+  diag.edges.forEach(e => {
+    const src = nodeMap[e.from];
+    const dst = nodeMap[e.to];
+    if (!src || !dst) return;
+    let pts = [];
+    if (e.points && e.points.length) {
+      pts = e.points;
+    } else {
+      const sb = getNodeBox(src), db = getNodeBox(dst);
+      if (Math.abs(sb.cy - db.cy) < 12) {
+        pts = sb.cx < db.cx ? [[sb.x2, sb.cy], [db.x1, db.cy]] : [[sb.x1, sb.cy], [db.x2, db.cy]];
+      } else if (Math.abs(sb.cx - db.cx) < 12) {
+        pts = sb.cy < db.cy ? [[sb.cx, sb.y2], [db.cx, db.y1]] : [[sb.cx, sb.y1], [db.cx, db.y2]];
+      } else {
+        const sx = sb.cx < db.cx ? sb.x2 : sb.x1;
+        const dx = sb.cx < db.cx ? db.x1 : db.x2;
+        const mx = (sx + dx) / 2;
+        pts = [[sx, sb.cy], [mx, sb.cy], [mx, db.cy], [dx, db.cy]];
+      }
+    }
+    const dStr = pts.map((pt, i) => (i === 0 ? 'M' : 'L') + pt[0] + ',' + pt[1]).join(' ');
+    if (e.type === 'msg') {
+      svg += `<path d="${dStr}" fill="none" stroke="#4f46e5" stroke-width="1.6" stroke-dasharray="6,4" marker-start="url(#circle-msg)" marker-end="url(#arrow-msg)"/>`;
+    } else {
+      svg += `<path d="${dStr}" fill="none" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow-seq)"/>`;
+    }
+    if (e.label) {
+      const midIdx = Math.floor((pts.length - 1) / 2);
+      const lx = (pts[midIdx][0] + pts[midIdx+1][0]) / 2;
+      const ly = (pts[midIdx][1] + pts[midIdx+1][1]) / 2 - 9;
+      const tw = e.label.length * 6.2 + 12;
+      const pillStroke = e.type === 'msg' ? '#c7d2fe' : '#cbd5e1';
+      const pillText = e.type === 'msg' ? '#4338ca' : '#334155';
+      svg += `<rect x="${lx - tw/2}" y="${ly - 9}" width="${tw}" height="17" rx="4" fill="#ffffff" stroke="${pillStroke}" stroke-width="1"/>`;
+      svg += `<text x="${lx}" y="${ly}" font-size="10" font-weight="700" fill="${pillText}" text-anchor="middle" dominant-baseline="central">${escapeHtml(e.label)}</text>`;
+    }
+  });
+
+  // 4. Nodes (Tasks, Events, Gateways, Call Activities, Boundary Events)
+  diag.nodes.forEach(n => {
+    const cat = getCategory(n.type);
+    const selCls = selectedId === n.id ? ' selected' : '';
+    const dimCls = (currentFilter !== 'all' && currentFilter !== cat) ? ' dimmed' : '';
+    svg += `<g class="bpmn-node${selCls}${dimCls}" data-id="${n.id}" data-cat="${cat}" onclick="selectElement('${n.id}')">`;
+
+    if (n.type === 'service_task' || n.type === 'user_task' || n.type === 'dmn_task' || n.type === 'call_activity') {
+      const colMap = {
+        service_task: { stroke: '#2563eb', fill: '#ffffff', strip: '#2563eb', sw: 1.8 },
+        user_task:    { stroke: '#0d9488', fill: '#ffffff', strip: '#0d9488', sw: 1.8 },
+        dmn_task:     { stroke: '#7c3aed', fill: '#ffffff', strip: '#7c3aed', sw: 1.8 },
+        call_activity:{ stroke: '#d97706', fill: '#fffbeb', strip: '#d97706', sw: 3.2 }
+      }[n.type];
+      svg += `<rect class="node-shape" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="8" fill="${colMap.fill}" stroke="${colMap.stroke}" stroke-width="${colMap.sw}"/>`;
+      svg += `<rect x="${n.x}" y="${n.y}" width="6" height="${n.h}" rx="3" fill="${colMap.strip}"/>`;
+      svg += renderTaskIcon(n.type, n.x + 2, n.y);
+      if (n.type === 'call_activity') {
+        const bx = n.x + n.w/2, by = n.y + n.h - 13;
+        svg += `<rect x="${bx-6}" y="${by}" width="12" height="11" rx="1.5" fill="#fff" stroke="#d97706" stroke-width="1.4"/>
+                <line x1="${bx-3}" y1="${by+5.5}" x2="${bx+3}" y2="${by+5.5}" stroke="#d97706" stroke-width="1.4"/>
+                <line x1="${bx}" y1="${by+2.5}" x2="${bx}" y2="${by+8.5}" stroke="#d97706" stroke-width="1.4"/>`;
+      }
+      svg += renderMultiline(n.label, n.x + n.w/2 + 3, n.y + n.h/2 + (n.type==='call_activity' ? -3 : 3), 11, "#0f172a", "600");
+    }
+    else if (n.type.startsWith('gw_')) {
+      const r = 23;
+      const pts = `${n.x},${n.y-r} ${n.x+r},${n.y} ${n.x},${n.y+r} ${n.x-r},${n.y}`;
+      svg += `<polygon class="node-shape" points="${pts}" fill="#fefce8" stroke="#ca8a04" stroke-width="2"/>`;
+      if (n.type === 'gw_xor') {
+        svg += `<line x1="${n.x-7}" y1="${n.y-7}" x2="${n.x+7}" y2="${n.y+7}" stroke="#854d0e" stroke-width="2.6"/>
+                <line x1="${n.x+7}" y1="${n.y-7}" x2="${n.x-7}" y2="${n.y+7}" stroke="#854d0e" stroke-width="2.6"/>`;
+      } else if (n.type === 'gw_parallel') {
+        svg += `<line x1="${n.x}" y1="${n.y-9}" x2="${n.x}" y2="${n.y+9}" stroke="#854d0e" stroke-width="2.8"/>
+                <line x1="${n.x-9}" y1="${n.y}" x2="${n.x+9}" y2="${n.y}" stroke="#854d0e" stroke-width="2.8"/>`;
+      } else if (n.type === 'gw_or') {
+        svg += `<circle cx="${n.x}" cy="${n.y}" r="8.5" fill="none" stroke="#854d0e" stroke-width="2.8"/>`;
+      } else if (n.type === 'gw_event') {
+        svg += `<circle cx="${n.x}" cy="${n.y}" r="11" fill="none" stroke="#854d0e" stroke-width="1.5"/>
+                <circle cx="${n.x}" cy="${n.y}" r="8.2" fill="none" stroke="#854d0e" stroke-width="1.4"/>
+                <polygon points="${n.x},${n.y-5.5} ${n.x+5},${n.y-1.5} ${n.x+3.2},${n.y+4.5} ${n.x-3.2},${n.y+4.5} ${n.x-5},${n.y-1.5}" fill="none" stroke="#854d0e" stroke-width="1.3"/>`;
+      }
+      if (n.label) svg += renderMultiline(n.label, n.x, n.y - 35, 10, "#475569", "700");
+    }
+    else if (n.type.startsWith('start_') || n.type.startsWith('int_') || n.type.startsWith('end_') || n.type.startsWith('bnd_')) {
+      const isBnd = n.type.startsWith('bnd_');
+      const isStart = n.type.startsWith('start_');
+      const isEnd = n.type.startsWith('end_');
+      const isNonInt = n.type.includes('nonint');
+      const r = isBnd ? 15 : 18;
+      const stroke = isStart ? '#16a34a' : (isEnd ? '#dc2626' : '#d97706');
+      const fill = isStart ? '#f0fdf4' : (isEnd ? '#fef2f2' : '#fffbeb');
+      const sw = isEnd ? 3.5 : 2;
+      const dash = isNonInt ? 'stroke-dasharray="4,3"' : '';
+      svg += `<circle class="node-shape" cx="${n.x}" cy="${n.y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" ${dash}/>`;
+      if (n.type.startsWith('int_') || isBnd) {
+        svg += `<circle cx="${n.x}" cy="${n.y}" r="${r-3.5}" fill="none" stroke="${stroke}" stroke-width="1.3" ${dash}/>`;
+      }
+      svg += renderEventIcon(n.type, n.x, n.y);
+      if (n.label) {
+        const ly = isBnd ? n.y + r + 12 : n.y + r + 15;
+        svg += renderMultiline(n.label, n.x, ly, 9.8, "#334155", "700");
+      }
+    }
+
+    svg += `</g>`;
+  });
+
+  svg += `</g></svg>`;
+  document.getElementById('svg-container').innerHTML = svg;
+  attachPanZoom();
+}
+
+function selectElement(id) {
+  selectedId = id;
+  const diag = DIAGRAMS[currentTab];
+  const item = diag.nodes.find(n => n.id === id) || diag.containers.find(c => c.id === id);
+  if (!item) return;
+
+  document.querySelectorAll('.bpmn-node').forEach(el => {
+    el.classList.toggle('selected', el.getAttribute('data-id') === id);
+  });
+
+  const m = item.meta;
+  const cat = item.type ? getCategory(item.type) : 'sub';
+  const badgeMap = {
+    service: 'b-service', user: 'b-user', dmn: 'b-dmn',
+    call: 'b-call', event: 'b-event', gw: 'b-gw', sub: 'b-sub'
+  };
+
+  document.getElementById('insp-title').textContent = (item.label || item.id).replace(/\n/g, ' ');
+  const ins = (m.inputs || []).map(v => `<span class="var-chip">${escapeHtml(v)}</span>`).join('') || '<span style="color:#94a3b8;font-size:11px;">None</span>';
+  const outs = (m.outputs || []).map(v => `<span class="var-chip out">${escapeHtml(v)}</span>`).join('') || '<span style="color:#94a3b8;font-size:11px;">None</span>';
+
+  document.getElementById('insp-body').innerHTML = `
+    <span class="badge ${badgeMap[cat] || 'b-sub'}">${escapeHtml(m.bpmnType)}</span>
+    <div class="prop-group">
+      <div class="prop-label">Camunda Modeler Element ID</div>
+      <div class="prop-val">${escapeHtml(m.camundaId)}</div>
+    </div>
+    <div class="prop-group">
+      <div class="prop-label">Pool / Swimlane</div>
+      <div class="prop-text">${escapeHtml(m.lane)}</div>
+    </div>
+    <div class="prop-group">
+      <div class="prop-label">Camunda 8 Configuration (Zeebe / DMN / Tasklist / FEEL)</div>
+      <div class="prop-val">${escapeHtml(m.implementation)}</div>
+    </div>
+    <div class="prop-group">
+      <div class="prop-label">Input Process Variables</div>
+      <div class="var-chips">${ins}</div>
+    </div>
+    <div class="prop-group">
+      <div class="prop-label">Output Process Variables</div>
+      <div class="var-chips">${outs}</div>
+    </div>
+    <div class="prop-group">
+      <div class="prop-label">Waste Eliminated / Process Value</div>
+      <div class="waste-box">${escapeHtml(m.wasteEliminated)}</div>
+    </div>
+  `;
+}
+
+function showIndex() {
+  const diag = DIAGRAMS[currentTab];
+  document.getElementById('insp-title').textContent = `Elements (${diag.nodes.length + diag.containers.length})`;
+  let html = `<p style="margin-top:0;color:#475569;font-size:12px;">Click any box on the diagram or select an item below to inspect its exact Camunda 8 properties:</p>`;
+  diag.containers.forEach(c => {
+    html += `<div class="node-list-item" onclick="selectElement('${c.id}')"><span><b>[Sub]</b> ${escapeHtml(c.meta.camundaId)}</span><span style="color:#6366f1;font-size:10.5px;">Container</span></div>`;
+  });
+  diag.nodes.forEach(n => {
+    if (!n.meta) return;
+    const lbl = (n.label || n.meta.camundaId).replace(/\n/g, ' ');
+    html += `<div class="node-list-item" onclick="selectElement('${n.id}')"><span>${escapeHtml(lbl)}</span><span style="color:#64748b;font-size:10.5px;">${escapeHtml(n.type.replace('_',' '))}</span></div>`;
+  });
+  document.getElementById('insp-body').innerHTML = html;
+}
+
+function toggleFilter(f) {
+  currentFilter = f;
+  updateFilterPills();
+  document.querySelectorAll('.bpmn-node').forEach(el => {
+    const cat = el.getAttribute('data-cat');
+    el.classList.toggle('dimmed', f !== 'all' && cat !== f);
+  });
+}
+
+function updateFilterPills() {
+  document.querySelectorAll('.pill').forEach(p => {
+    p.classList.toggle('active', p.getAttribute('data-filter') === currentFilter);
+  });
+}
+
+function applyTransform() {
+  const vp = document.getElementById('viewport');
+  if (vp) vp.setAttribute('transform', `translate(${pan.x},${pan.y}) scale(${pan.scale})`);
+  document.getElementById('zoom-readout').textContent = Math.round(pan.scale * 100) + '%';
+}
+
+function zoomBy(factor) {
+  const wrap = document.getElementById('canvas-wrap');
+  const cx = wrap.clientWidth / 2, cy = wrap.clientHeight / 2;
+  const newScale = Math.min(2.4, Math.max(0.28, pan.scale * factor));
+  pan.x = cx - (cx - pan.x) * (newScale / pan.scale);
+  pan.y = cy - (cy - pan.y) * (newScale / pan.scale);
+  pan.scale = newScale;
+  applyTransform();
+}
+
+function fitDiagram() {
+  const diag = DIAGRAMS[currentTab];
+  const wrap = document.getElementById('canvas-wrap');
+  const pad = 28;
+  const sx = (wrap.clientWidth - pad * 2) / diag.width;
+  const sy = (wrap.clientHeight - pad * 2 - 48) / diag.height;
+  pan.scale = Math.min(1.0, Math.max(0.32, Math.min(sx, sy)));
+  pan.x = Math.max(12, (wrap.clientWidth - diag.width * pan.scale) / 2);
+  pan.y = 58;
+  applyTransform();
+}
+
+function attachPanZoom() {
+  const wrap = document.getElementById('canvas-wrap');
+  wrap.onmousedown = (e) => {
+    if (e.target.closest('.bpmn-node') || e.target.closest('.bpmn-container')) return;
+    isDragging = true;
+    dragStart = { x: e.clientX - pan.x, y: e.clientY - pan.y };
+  };
+  window.onmousemove = (e) => {
+    if (!isDragging) return;
+    pan.x = e.clientX - dragStart.x;
+    pan.y = e.clientY - dragStart.y;
+    applyTransform();
+  };
+  window.onmouseup = () => { isDragging = false; };
+  wrap.onwheel = (e) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    const rect = wrap.getBoundingClientRect();
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    const newScale = Math.min(2.4, Math.max(0.28, pan.scale * factor));
+    pan.x = mx - (mx - pan.x) * (newScale / pan.scale);
+    pan.y = my - (my - pan.y) * (newScale / pan.scale);
+    pan.scale = newScale;
+    applyTransform();
+  };
+}
+
+// Init
+window.addEventListener('DOMContentLoaded', () => {
+  switchTab('case3');
+});
+</script>
+</body>
+</html>
